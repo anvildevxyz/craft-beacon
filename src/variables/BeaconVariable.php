@@ -44,8 +44,6 @@ use yii\base\Request as BaseRequest;
  */
 class BeaconVariable
 {
-    private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
-
     private ?SeoMeta $cachedMeta = null;
     /** @var list<array<string,mixed>>|null */
     private ?array $cachedSchemas = null;
@@ -137,7 +135,7 @@ class BeaconVariable
             $html .= sprintf('<link rel="%s" href="%s">' . "\n", $h($link['rel']), $h($link['href']));
         }
 
-        $tags = $this->applyTagOverrides($this->buildMetaTagMap($meta));
+        $tags = $this->applyTagOverrides(HeadTags::metaTagMap($meta));
         $app = Craft::$app;
         if ($app?->getRequest() instanceof WebRequest) {
             $entry = $app->getUrlManager()->getMatchedElement();
@@ -151,11 +149,11 @@ class BeaconVariable
         // Repeatable auto-derived tags (og:locale:alternate, article:author) that
         // can't be keyed by name; rendered with the same skip-empty loop.
         $html .= $this->renderMetaTagMap($meta->extraMetaTags);
-        $html .= $this->renderAiUsageMetaTags($meta);
+        $html .= $this->renderMetaTagMap(HeadTags::aiUsageMetaTagRows($meta));
 
         if (!empty($schemas)) {
             $payload = count($schemas) === 1 ? $schemas[0] : $schemas;
-            $html .= '<script type="application/ld+json">' . Json::encode($payload, self::JSON_FLAGS) . '</script>' . "\n";
+            $html .= '<script type="application/ld+json">' . Json::encode($payload, HeadTags::JSON_FLAGS) . '</script>' . "\n";
         }
         $html .= $this->renderTrackingPlacement('head');
         $tTracking = $debugTimings ? hrtime(true) : 0;
@@ -299,7 +297,7 @@ class BeaconVariable
      */
     public function tags(): array
     {
-        return $this->applyTagOverrides($this->buildMetaTagMap($this->resolveMeta()));
+        return $this->applyTagOverrides(HeadTags::metaTagMap($this->resolveMeta()));
     }
 
     /**
@@ -319,33 +317,24 @@ class BeaconVariable
         $meta = $this->resolveMeta();
         $schemas = $this->resolveSchemas();
 
-        $tags = [HeadTags::title($meta->title)];
-
-        if (is_string($meta->canonical) && $meta->canonical !== '') {
-            $tags[] = HeadTags::link(['rel' => 'canonical', 'href' => $meta->canonical]);
-        }
-
+        $linksAfterCanonical = [];
         $markdownAlternate = $this->resolveMarkdownAlternateUrl($meta);
         if ($markdownAlternate !== null) {
-            $tags[] = HeadTags::link(['rel' => 'alternate', 'type' => 'text/markdown', 'href' => $markdownAlternate]);
+            $linksAfterCanonical[] = HeadTags::link(['rel' => 'alternate', 'type' => 'text/markdown', 'href' => $markdownAlternate]);
         }
-
         $llmsDescribedByUrl = $markdownAlternate !== null ? $this->resolveLlmsDescribedByUrl() : null;
         if ($llmsDescribedByUrl !== null) {
-            $tags[] = HeadTags::link(['rel' => 'describedby', 'href' => $llmsDescribedByUrl]);
+            $linksAfterCanonical[] = HeadTags::link(['rel' => 'describedby', 'href' => $llmsDescribedByUrl]);
         }
 
-        foreach ($meta->alternates as $alternate) {
-            $tags[] = HeadTags::link(['rel' => 'alternate', 'hreflang' => $alternate['hreflang'], 'href' => $alternate['href']]);
-        }
-
-        foreach ($meta->paginationLinkTags as $link) {
-            $tags[] = HeadTags::link(['rel' => $link['rel'], 'href' => $link['href']]);
-        }
+        $linksAfterAlternates = array_map(
+            static fn(array $link): array => HeadTags::link(['rel' => $link['rel'], 'href' => $link['href']]),
+            $meta->paginationLinkTags,
+        );
 
         // Same DEFINE_META_TAGS extension point head() fires, so listener-added
         // tags show up here too.
-        $metaTagMap = $this->applyTagOverrides($this->buildMetaTagMap($meta));
+        $metaTagMap = $this->applyTagOverrides(HeadTags::metaTagMap($meta));
         $app = Craft::$app;
         if ($app?->getRequest() instanceof WebRequest) {
             $entry = $app->getUrlManager()->getMatchedElement();
@@ -355,20 +344,10 @@ class BeaconVariable
                 new DefineMetaTagsEvent($metaTagMap, $meta, $entry instanceof Entry ? $entry : null, $app->getRequest()),
             );
         }
-        array_push($tags, ...HeadTags::metaRowsToTags($metaTagMap));
-        array_push($tags, ...HeadTags::metaRowsToTags($meta->extraMetaTags));
-        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::aiUsageMetaTagRows($meta)));
-
-        if (!empty($schemas)) {
-            $tags[] = HeadTags::jsonLd(count($schemas) === 1 ? $schemas[0] : $schemas);
-        }
 
         $breadcrumbJsonLd = Plugin::getInstance()->breadcrumbs->asJsonLd($this->breadcrumbs());
-        if ($breadcrumbJsonLd !== null) {
-            $tags[] = HeadTags::jsonLd($breadcrumbJsonLd);
-        }
 
-        return $tags;
+        return HeadTags::assemble($meta, $metaTagMap, $linksAfterCanonical, $linksAfterAlternates, $schemas, $breadcrumbJsonLd);
     }
 
     public function setTag(string $name, string|int|float|bool|\Stringable|null $content): void
@@ -438,7 +417,7 @@ class BeaconVariable
         $jsonLd = Plugin::getInstance()->breadcrumbs->asJsonLd($this->breadcrumbs());
         return $jsonLd === null
             ? ''
-            : "\n<script type=\"application/ld+json\">" . Json::encode($jsonLd, self::JSON_FLAGS) . '</script>';
+            : "\n<script type=\"application/ld+json\">" . Json::encode($jsonLd, HeadTags::JSON_FLAGS) . '</script>';
     }
 
     /**
@@ -952,14 +931,6 @@ class BeaconVariable
     }
 
     /**
-     * @return array<string,MetaTag>
-     */
-    private function buildMetaTagMap(SeoMeta $meta): array
-    {
-        return HeadTags::metaTagMap($meta);
-    }
-
-    /**
      * @param array<string,MetaTag> $tags
      * @return array<string,MetaTag>
      */
@@ -983,7 +954,7 @@ class BeaconVariable
         $html = '';
         foreach ($tags as $row) {
             // Skip empty-content tags so a setTag() override with a blank/falsy
-            // value emits nothing, matching buildMetaTagMap()'s skip-empty rule.
+            // value emits nothing, matching HeadTags::metaTagMap()'s skip-empty rule.
             if ($row['content'] === '') {
                 continue;
             }
@@ -995,16 +966,6 @@ class BeaconVariable
             );
         }
         return $html;
-    }
-
-    /**
-     * TDMRep meta tags for the resolved AI-usage policy. `tdm-reservation: 1`
-     * reserves text-and-data-mining rights; `tdm-policy` points at the
-     * operator's published policy when configured. Emits nothing for `allow`.
-     */
-    private function renderAiUsageMetaTags(SeoMeta $meta): string
-    {
-        return $this->renderMetaTagMap(HeadTags::aiUsageMetaTagRows($meta));
     }
 
     private function applySeoHeaders(SeoMeta $meta, ?string $markdownAlternateUrl, ?string $llmsDescribedByUrl): void

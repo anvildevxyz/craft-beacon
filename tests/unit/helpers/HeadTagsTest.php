@@ -112,24 +112,40 @@ class HeadTagsTest extends TestCase
         $this->assertSame('name', $rows[0]['attr']);
     }
 
-    public function testEndToEndOrderingMatchesHeadTagShapeContract(): void
+    public function testAssembleOrdersEveryTagGroupCorrectly(): void
     {
         $meta = new SeoMeta();
         $meta->title = 'Page Title';
-        $meta->description = 'Page description';
+        $meta->description = 'A description';
         $meta->canonical = 'https://example.test/page';
-        $meta->robots = ['index', 'follow'];
+        $meta->alternates = [['hreflang' => 'de', 'href' => 'https://example.test/de']];
+        $meta->extraMetaTags = [['attr' => 'property', 'name' => 'og:locale:alternate', 'content' => 'de_DE']];
+        $meta->aiUsagePolicy = 'no-ai';
 
-        $tags = [HeadTags::title($meta->title)];
-        if ($meta->canonical !== null) {
-            $tags[] = HeadTags::link(['rel' => 'canonical', 'href' => $meta->canonical]);
-        }
-        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::metaTagMap($meta)));
+        $linksAfterCanonical = [HeadTags::link(['rel' => 'alternate', 'type' => 'text/markdown', 'href' => 'https://example.test/page.md'])];
+        $linksAfterAlternates = [HeadTags::link(['rel' => 'next', 'href' => 'https://example.test/page/2'])];
 
-        $this->assertSame('title', $tags[0]['tag']);
-        $this->assertSame('Page Title', $tags[0]['content']);
-        $this->assertSame('link', $tags[1]['tag']);
-        $this->assertSame('canonical', $tags[1]['attrs']['rel']);
+        $tags = HeadTags::assemble(
+            $meta,
+            HeadTags::metaTagMap($meta),
+            $linksAfterCanonical,
+            $linksAfterAlternates,
+            [['@context' => 'https://schema.org', '@type' => 'Article']],
+            ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList'],
+        );
+
+        $this->assertSame([
+            'title',
+            'link:canonical',
+            'link:alternate:text/markdown',
+            'link:alternate:de',
+            'link:next',
+            'meta:description',
+            'meta:og:locale:alternate',
+            'meta:tdm-reservation',
+            'script:schema',
+            'script:breadcrumb',
+        ], array_map($this->tagLabel(...), $tags), 'assemble() must keep this exact tag order so future edits cannot silently reorder it');
 
         foreach ($tags as $tag) {
             $this->assertArrayHasKey('tag', $tag);
@@ -137,5 +153,36 @@ class HeadTagsTest extends TestCase
             $this->assertArrayHasKey('content', $tag);
             $this->assertIsArray($tag['attrs']);
         }
+    }
+
+    public function testAssembleOmitsCanonicalLinkWhenNotSet(): void
+    {
+        $meta = new SeoMeta();
+        $meta->title = 'Untitled';
+
+        $tags = HeadTags::assemble($meta, [], [], [], [], null);
+
+        $this->assertSame(['title'], array_map($this->tagLabel(...), $tags));
+    }
+
+    /**
+     * @param array{tag:string,attrs:array<string,string>,content:?string} $tag
+     */
+    private function tagLabel(array $tag): string
+    {
+        if ($tag['tag'] === 'title') {
+            return 'title';
+        }
+        if ($tag['tag'] === 'link') {
+            $attrs = $tag['attrs'];
+            return 'link:' . ($attrs['rel'] ?? '?') . (isset($attrs['type']) ? ':' . $attrs['type'] : '') . (isset($attrs['hreflang']) ? ':' . $attrs['hreflang'] : '');
+        }
+        if ($tag['tag'] === 'meta') {
+            return 'meta:' . ($tag['attrs']['name'] ?? $tag['attrs']['property'] ?? '?');
+        }
+        if ($tag['tag'] === 'script') {
+            return 'script:' . (str_contains((string) $tag['content'], 'BreadcrumbList') ? 'breadcrumb' : 'schema');
+        }
+        return 'unknown:' . $tag['tag'];
     }
 }

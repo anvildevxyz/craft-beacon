@@ -203,29 +203,15 @@ class EntryBeaconResolver
      */
     private static function headTags(SeoMeta $meta, array $schemas, array $breadcrumbs): array
     {
-        $tags = [HeadTags::title($meta->title)];
-
-        if (is_string($meta->canonical) && $meta->canonical !== '') {
-            $tags[] = HeadTags::link(['rel' => 'canonical', 'href' => $meta->canonical]);
-        }
-
-        foreach ($meta->alternates as $alternate) {
-            $tags[] = HeadTags::link(['rel' => 'alternate', 'hreflang' => $alternate['hreflang'], 'href' => $alternate['href']]);
-        }
-
-        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::metaTagMap($meta)));
-        array_push($tags, ...HeadTags::metaRowsToTags($meta->extraMetaTags));
-        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::aiUsageMetaTagRows($meta)));
-
-        if ($schemas !== []) {
-            $tags[] = HeadTags::jsonLd(count($schemas) === 1 ? $schemas[0] : $schemas);
-        }
-
         $breadcrumbJsonLd = Plugin::$plugin->breadcrumbs->asJsonLd($breadcrumbs);
-        if ($breadcrumbJsonLd !== null) {
-            $tags[] = HeadTags::jsonLd($breadcrumbJsonLd);
-        }
 
-        return $tags;
+        return HeadTags::assemble(
+            $meta,
+            HeadTags::metaTagMap($meta),
+            linksAfterCanonical: [],
+            linksAfterAlternates: [],
+            schemas: $schemas,
+            breadcrumbJsonLd: $breadcrumbJsonLd,
+        );
     }
 }

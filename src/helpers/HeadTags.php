@@ -18,10 +18,72 @@ use craft\helpers\Json;
  */
 final class HeadTags
 {
-    private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
+    public const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
 
     private function __construct()
     {
+    }
+
+    /**
+     * Builds the ordered tag list for `craft.beacon.headTags()` and the
+     * GraphQL `headTags` field.
+     *
+     * The list holds: title, canonical, hreflang alternates, meta tags,
+     * extraMetaTags, AI-usage tags, one combined JSON-LD schema script, and
+     * one breadcrumb JSON-LD script.
+     *
+     * `$linksAfterCanonical` and `$linksAfterAlternates` carry extra link
+     * tags for the current request only. `BeaconVariable` passes the
+     * markdown-alternate and llms.txt discovery links in
+     * `$linksAfterCanonical`, and the pagination links in
+     * `$linksAfterAlternates`. `EntryBeaconResolver` passes an empty array
+     * for both, since it resolves one entry, not a request.
+     *
+     * @param array<string,MetaTag> $metaTagMap the meta-tag rows to render.
+     *     `BeaconVariable` applies `setTag()`/`removeTag()` overrides before
+     *     this call. `EntryBeaconResolver` passes the plain map, since it
+     *     has no per-request override state.
+     * @param list<HeadTag> $linksAfterCanonical extra `<link>` tags to
+     *     insert right after the canonical link
+     * @param list<HeadTag> $linksAfterAlternates extra `<link>` tags to
+     *     insert right after the hreflang alternates
+     * @param list<array<string,mixed>> $schemas raw JSON-LD nodes
+     * @param array<string,mixed>|null $breadcrumbJsonLd
+     * @return list<HeadTag>
+     */
+    public static function assemble(
+        SeoMeta $meta,
+        array $metaTagMap,
+        array $linksAfterCanonical,
+        array $linksAfterAlternates,
+        array $schemas,
+        ?array $breadcrumbJsonLd,
+    ): array {
+        $tags = [self::title($meta->title)];
+
+        if (is_string($meta->canonical) && $meta->canonical !== '') {
+            $tags[] = self::link(['rel' => 'canonical', 'href' => $meta->canonical]);
+        }
+        array_push($tags, ...$linksAfterCanonical);
+
+        foreach ($meta->alternates as $alternate) {
+            $tags[] = self::link(['rel' => 'alternate', 'hreflang' => $alternate['hreflang'], 'href' => $alternate['href']]);
+        }
+        array_push($tags, ...$linksAfterAlternates);
+
+        array_push($tags, ...self::metaRowsToTags($metaTagMap));
+        array_push($tags, ...self::metaRowsToTags($meta->extraMetaTags));
+        array_push($tags, ...self::metaRowsToTags(self::aiUsageMetaTagRows($meta)));
+
+        if ($schemas !== []) {
+            $tags[] = self::jsonLd(count($schemas) === 1 ? $schemas[0] : $schemas);
+        }
+
+        if ($breadcrumbJsonLd !== null) {
+            $tags[] = self::jsonLd($breadcrumbJsonLd);
+        }
+
+        return $tags;
     }
 
     /**
