@@ -41,8 +41,9 @@ class WebMcpService extends Component
     }
 
     /**
-     * Searches live, indexable entries on the site and returns the top
-     * matches as `{title, url, snippet}` rows.
+     * Searches live, indexable entries in the site's sitemap-included
+     * sections and returns the top matches as `{title, url, snippet}` rows —
+     * the same section scope {@see sections()} lists.
      *
      * @return list<array{title:string, url:string, snippet:?string}>
      */
@@ -53,8 +54,14 @@ class WebMcpService extends Component
             return [];
         }
 
+        $sectionHandles = Plugin::$plugin->siteSettings->getSitemap($site->id)->includedSectionHandles();
+        if ($sectionHandles === []) {
+            return [];
+        }
+
         $hits = [];
         $entries = Entry::find()
+            ->section($sectionHandles)
             ->siteId($site->id)
             ->status(Entry::STATUS_LIVE)
             ->search($trimmed)
