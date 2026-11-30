@@ -111,7 +111,7 @@ Beacon registers these site URLs automatically (overridable in `config/routes.ph
 - **`GET /beacon/schemamap.json`** — site-level JSON-LD graph listing every public entry as a `WebPage` under a site `Collection`, plus `WebSite` + `Organization` identity nodes (a one-request discovery surface for AI agents)
 - **`GET /geo/export?id=<id>`** (and `GET /<uri>.md`) — per-URL Markdown export, with optional `Accept: text/markdown` negotiation
 - **`GET /webmcp.js`** — opt-in, per-site browser-side AI-agent tools script (off by default). Declares three read-only tools backed by the JSON endpoints below, plus a client-side-only `navigateTo`:
-  - **`GET /beacon/webmcp/search?q=&limit=`** — searches live, indexable entries; returns `{results: [{title, url, snippet}]}`
+  - **`GET /beacon/webmcp/search?q=&limit=`** — searches live, indexable entries in the sitemap's included sections; returns `{results: [{title, url, snippet}]}`
   - **`GET /beacon/webmcp/page?url=`** — resolves a URL to its live entry and returns `{title, url, description, markdown}` (reuses the GEO Markdown export)
   - **`GET /beacon/webmcp/sections`** — lists the sitemap's included sections as `{sections: [{handle, name}]}`
 
@@ -337,6 +337,7 @@ See additional docs:
 - [Settings reference](docs/SETTINGS.md)
 - [Authors & E-E-A-T](docs/AUTHORS.md)
 - [llms.txt configuration](docs/LLMS_TXT.md)
+- [WebMCP configuration](docs/WEBMCP.md) — the browser-side AI-agent tools script, its tools, and rate limits
 - [GEO content scoring](docs/GEO_CONTENT_SCORING.md) — the 0–100 score, the six pillars, and how to tune them
 - [GEO operational playbook](docs/GEO_OPERATIONAL_PLAYBOOK.md)
 - [Redirect CSV import](docs/REDIRECT_IMPORT.md) — CSV format, column reference, validation rules, query-string modes

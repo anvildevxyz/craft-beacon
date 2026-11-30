@@ -297,6 +297,10 @@ Directives not listed in the map are hidden from the per-entry SEO field and can
 
 See [llms.txt configuration](LLMS_TXT.md).
 
+## Per-site — WebMCP (`/admin/beacon/crawlers/webmcp`)
+
+See [WebMCP configuration](WEBMCP.md).
+
 ## Per-site — Robots (`/admin/beacon/crawlers/robots`)
 
 | Key | Default | Notes |

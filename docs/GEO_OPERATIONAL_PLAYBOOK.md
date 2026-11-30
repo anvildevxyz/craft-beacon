@@ -13,6 +13,7 @@ Three public endpoints + one per-entry export:
 | `ads.txt` | `GET /ads.txt` | per-site, CP at `/admin/beacon/crawlers/ads-txt` |
 | GEO Markdown export | `GET /geo/export?id=<entryId>` or `GET /<entry-uri>.md` | global, Settings → GEO Markdown |
 | AI crawler rules | merged into `robots.txt` | `/admin/beacon/crawlers/ai-crawlers` |
+| WebMCP (browser-side agent tools) | `GET /webmcp.js` | per-site, CP at `/admin/beacon/crawlers/webmcp` |
 
 The `.md` suffix route is opt-in via `geoMarkdownMdSuffixEnabled`. Without it, only the `?id=` form responds.
 
@@ -193,6 +194,12 @@ Recommended cadence:
 | Quarterly | Re-evaluate AI crawler ruleset — new bots ship constantly |
 | On content takedown | Element save invalidates Markdown — verify the `.md` is gone or rewritten |
 
+## Phase 6 — WebMCP (browser-side agent tools)
+
+Off by default. Enable at `/admin/beacon/crawlers/webmcp` to let an AI agent running in a visitor's browser call read-only `search` / `getPage` / `listSections` tools. It has no token and no write access — see [WebMCP configuration](WEBMCP.md) for the full tool reference and rate limits.
+
+Turn on **Sitemap** settings first: `searchContent` only returns entries from sitemap-included sections, so an unconfigured sitemap means empty search results even with WebMCP enabled.
+
 ## Compliance and privacy
 
 - **Markdown export of noindex entries returns 404.** Beacon deliberately doesn't 403 because that leaks existence. Authors who toggle `noIndex` on the SEO field also disable the `.md` export.
@@ -223,6 +230,9 @@ curl -i -H 'Accept: text/markdown' https://example.com/docs/quickstart
 
 # Robots with AI rules
 curl -i https://example.com/robots.txt
+
+# WebMCP script (requires webmcp enabled for the site)
+curl -i https://example.com/webmcp.js
 ```
 
 Each surface logs to its own cache type. Hit the `php craft beacon/cache/regenerate-all` command to invalidate after schema changes.
@@ -230,5 +240,6 @@ Each surface logs to its own cache type. Hit the `php craft beacon/cache/regener
 ## See also
 
 - [llms.txt configuration](LLMS_TXT.md)
+- [WebMCP configuration](WEBMCP.md)
 - [Settings reference](SETTINGS.md)
 - [Extensibility cookbook](EXTENSIBILITY_COOKBOOK.md) — for custom Markdown render pipelines
