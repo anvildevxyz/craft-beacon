@@ -267,6 +267,37 @@ Returns the resolved name-keyed meta tag map as an associative array of `{attr, 
 
 ---
 
+### `craft.beacon.headTags()` → `array`
+
+Returns the same resolved meta `head()` renders — title, canonical, hreflang/pagination links, meta tags, AI-usage tags, and JSON-LD — as a flat, ordered list of tag descriptors instead of an HTML string. Built for JS head-management libraries (react-helmet, `unhead`, vue-meta, …) that manage the document `<head>` client-side without a GraphQL client.
+
+```twig
+{% header 'Content-Type: application/json' %}
+{{ craft.beacon.headTags()|json_encode }}
+```
+
+Each item is one of:
+
+```json
+{"tag": "title", "attrs": {}, "content": "Page title"}
+{"tag": "link", "attrs": {"rel": "canonical", "href": "https://example.com/page"}, "content": null}
+{"tag": "meta", "attrs": {"name": "description", "content": "..."}, "content": null}
+{"tag": "meta", "attrs": {"property": "og:title", "content": "..."}, "content": null}
+{"tag": "script", "attrs": {"type": "application/ld+json"}, "content": "{\"@context\":\"https://schema.org\", ...}"}
+```
+
+| Key | Type | Description |
+|---|---|---|
+| `tag` | `string` | The HTML element name: `title`, `link`, `meta`, or `script` |
+| `attrs` | `object` | The element's attributes, e.g. `{name: 'description', content: '...'}` or `{rel: 'canonical', href: '...'}` |
+| `content` | `string\|null` | Text content for `title`/`script`; `null` for self-closing `link`/`meta` tags |
+
+`headTags()` reflects `set()`, `setTag()`/`removeTag()`, `setPagination()`, and `addSchema()` overrides, and fires the same `EVENT_DEFINE_META_TAGS` extension point as `head()` — call it after your overrides, same as `head()`. It does **not** include tracking-script placements (`bodyStart()`/`bodyEnd()`/the `head` tracking placement): those render operator-supplied third-party HTML, not structured SEO tags.
+
+The same data is available over GraphQL as `beacon { headTags { tag attrs { name value } content } }`, for headless front-ends. The GraphQL field omits pagination links and the markdown/llms.txt discovery links, since those are bound to the currently-routed request rather than a single entry.
+
+---
+
 ### `craft.beacon.schemas()` → `array`
 
 Returns the resolved JSON-LD schema array (all nodes that `head()` would emit). Useful for inspecting the graph or for forwarding to a headless consumer.
@@ -429,13 +460,13 @@ The order of calls matters. Overrides must precede `head()`:
 {{ craft.beacon.head() }}
 ```
 
-Calling any `set*()` / `add*()` after `head()` has no effect on the current request.
+Calling any `set*()` / `add*()` after `head()` (or `headTags()`) has no effect on the current request.
 
 ---
 
 ## Headless / API usage
 
-When serving a headless front-end, use `meta()`, `tags()`, `schemas()`, and `breadcrumbs()` to forward resolved data via a JSON API or GraphQL resolver without emitting any HTML.
+When serving a headless front-end, use `meta()`, `tags()`, `schemas()`, `breadcrumbs()`, and `headTags()` to forward resolved data via a JSON API or GraphQL resolver without emitting any HTML. `headTags()` is the most direct fit for a JS head-management library — it returns the whole `<head>` as one ordered array instead of separate meta/schema calls.
 
 ```twig
 {# REST endpoint template — returns JSON #}

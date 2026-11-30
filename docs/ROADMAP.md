@@ -16,7 +16,7 @@ Items are ordered by implementation priority within each track. Check off each i
 - [ ] **Site-wide SEO audit** — background crawl of all public URLs to surface: duplicate `<title>` / `<meta description>`, missing meta, 0-inbound-link orphan pages, broken internal links, redirect chains longer than 2 hops. Results visible in a new Audit CP section with filters and bulk-fix actions.
 - [ ] **Per-entry-type default meta field mapping** (#61) — lets admins default SEO title, description, image, OG type, and Twitter card type per Section or Entry Type. This tier sits between the sitewide template and the per-entry override.
 - [ ] **Whole-sitemap registration event** (#62) — an event letting another plugin/module register a fully separate, standalone sitemap (own route and `<urlset>`), alongside the existing URL-push event.
-- [ ] **Flat-array meta tag output helper** (#63) — a helper returning all resolved meta as a flat array of tag descriptors, for JS head-management libraries that don't want to go through GraphQL.
+- [x] **Flat-array meta tag output helper** (#63) — a helper returning all resolved meta as a flat array of tag descriptors, for JS head-management libraries that don't want to go through GraphQL.
 
 ---
 

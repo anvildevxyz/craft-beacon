@@ -1,5 +1,10 @@
 # Changelog — Beacon
 
+## Unreleased
+
+### Added
+- `craft.beacon.headTags()` returns the same meta `head()` renders as a flat, ordered list of tag descriptors (`{tag, attrs, content}`) instead of an HTML string, for JS head-management libraries (react-helmet, `unhead`, vue-meta, …) that manage the document `<head>` client-side. The same data is queryable via GraphQL as `beacon { headTags { tag attrs { name value } content } }`. ([#63](https://github.com/anvildevxyz/craft-beacon/issues/63))
+
 ## 1.6.0 — 2026-11-08
 
 ### Added

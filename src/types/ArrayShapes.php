@@ -42,6 +42,7 @@ namespace anvildev\beacon\types;
  *     lastHit: ?string,
  *     hits: int,
  * }
+ * @phpstan-type HeadTag array{tag: string, attrs: array<string,string>, content: ?string}
  */
 final class ArrayShapes
 {

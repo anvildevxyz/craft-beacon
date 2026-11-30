@@ -2,6 +2,7 @@
 
 namespace anvildev\beacon\tests\unit\variables;
 
+use anvildev\beacon\helpers\HeadTags;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\variables\BeaconVariable;
 use PHPUnit\Framework\TestCase;
@@ -21,7 +22,7 @@ class BeaconVariableMetaTagMapTest extends TestCase
         $meta->openGraph = ['title' => '', 'type' => 'website'];
         $meta->twitter = ['card' => 'summary'];
 
-        $tags = $this->invoke($this->variable(), 'buildMetaTagMap', [$meta]);
+        $tags = HeadTags::metaTagMap($meta);
 
         $this->assertArrayNotHasKey('description', $tags);
         $this->assertArrayNotHasKey('robots', $tags);
@@ -43,7 +44,7 @@ class BeaconVariableMetaTagMapTest extends TestCase
             'modifiedTime' => '2026-01-02T00:00:00Z',
         ];
 
-        $tags = $this->invoke($this->variable(), 'buildMetaTagMap', [$meta]);
+        $tags = HeadTags::metaTagMap($meta);
 
         $this->assertSame('property', $tags['article:published_time']['attr']);
         $this->assertSame('2026-01-01T00:00:00Z', $tags['article:published_time']['content']);
