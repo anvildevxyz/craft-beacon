@@ -3,7 +3,9 @@
 namespace anvildev\beacon\gql\resolvers;
 
 use anvildev\beacon\gql\SchemaNodeMapper;
+use anvildev\beacon\helpers\HeadTags;
 use anvildev\beacon\helpers\SeoFieldReader;
+use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\Plugin;
 use craft\base\Element;
 use craft\elements\Entry;
@@ -13,6 +15,7 @@ use craft\elements\Entry;
  * @phpstan-import-type BeaconSeoMetaGqlSource from \anvildev\beacon\gql\GqlArrayShapes
  * @phpstan-import-type BeaconTwitterGql from \anvildev\beacon\gql\GqlArrayShapes
  * @phpstan-import-type BreadcrumbItem from \anvildev\beacon\types\ArrayShapes
+ * @phpstan-import-type HeadTag from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type JsonLdNode from \anvildev\beacon\gql\GqlArrayShapes
  */
 class EntryBeaconResolver
@@ -64,6 +67,7 @@ class EntryBeaconResolver
                 $schemas,
                 $schemaJsonStrings,
             ),
+            'headTags' => self::headTags($meta, $schemas, $breadcrumbs),
             // Threaded for the lazy GEO score resolver in SeoMetaType — the
             // score table is only touched when the `geoScore` field is in
             // the selection set, so unrelated `beacon` queries stay cheap.
@@ -184,5 +188,44 @@ class EntryBeaconResolver
             $settings,
             $site->getBaseUrl() ?? '/',
         );
+    }
+
+    /**
+     * Same tag-descriptor list `craft.beacon.headTags()` builds for the
+     * current request, resolved for an arbitrary entry instead. Omits
+     * pagination links and the markdown/llms.txt discovery links — both are
+     * bound to the currently-routed request, which a GraphQL query over an
+     * arbitrary entry doesn't have.
+     *
+     * @param list<JsonLdNode> $schemas
+     * @param list<BreadcrumbItem> $breadcrumbs
+     * @return list<HeadTag>
+     */
+    private static function headTags(SeoMeta $meta, array $schemas, array $breadcrumbs): array
+    {
+        $tags = [HeadTags::title($meta->title)];
+
+        if (is_string($meta->canonical) && $meta->canonical !== '') {
+            $tags[] = HeadTags::link(['rel' => 'canonical', 'href' => $meta->canonical]);
+        }
+
+        foreach ($meta->alternates as $alternate) {
+            $tags[] = HeadTags::link(['rel' => 'alternate', 'hreflang' => $alternate['hreflang'], 'href' => $alternate['href']]);
+        }
+
+        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::metaTagMap($meta)));
+        array_push($tags, ...HeadTags::metaRowsToTags($meta->extraMetaTags));
+        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::aiUsageMetaTagRows($meta)));
+
+        if ($schemas !== []) {
+            $tags[] = HeadTags::jsonLd(count($schemas) === 1 ? $schemas[0] : $schemas);
+        }
+
+        $breadcrumbJsonLd = Plugin::$plugin->breadcrumbs->asJsonLd($breadcrumbs);
+        if ($breadcrumbJsonLd !== null) {
+            $tags[] = HeadTags::jsonLd($breadcrumbJsonLd);
+        }
+
+        return $tags;
     }
 }

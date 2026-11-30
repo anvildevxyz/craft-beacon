@@ -10,6 +10,7 @@ use anvildev\beacon\events\DefineMetaTagsEvent;
 use anvildev\beacon\events\DefineSchemasEvent;
 use anvildev\beacon\helpers\AiUsagePolicy;
 use anvildev\beacon\helpers\Assets;
+use anvildev\beacon\helpers\HeadTags;
 use anvildev\beacon\helpers\Http;
 use anvildev\beacon\helpers\Ids;
 use anvildev\beacon\helpers\LinkHeader;
@@ -37,6 +38,7 @@ use yii\base\Request as BaseRequest;
 /**
  * @phpstan-import-type BreadcrumbItem from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type BreadcrumbItemInput from \anvildev\beacon\types\ArrayShapes
+ * @phpstan-import-type HeadTag from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type MetaTag from \anvildev\beacon\models\SeoMeta
  * @phpstan-import-type HreflangAlternate from \anvildev\beacon\models\SeoMeta
  */
@@ -298,6 +300,75 @@ class BeaconVariable
     public function tags(): array
     {
         return $this->applyTagOverrides($this->buildMetaTagMap($this->resolveMeta()));
+    }
+
+    /**
+     * Returns the same meta that `head()` renders as a flat, ordered list of
+     * tag descriptors (`{tag, attrs, content}`) instead of an HTML string —
+     * for JS head-management libraries (react-helmet, unhead, vue-meta, …)
+     * that manage the document head client-side without a GraphQL client.
+     *
+     * Excludes tracking-script placements (`bodyStart()`/`bodyEnd()`/the
+     * `head` tracking placement): those render operator-supplied third-party
+     * HTML, not structured SEO tags, so they have no clean tag-descriptor shape.
+     *
+     * @return list<HeadTag>
+     */
+    public function headTags(): array
+    {
+        $meta = $this->resolveMeta();
+        $schemas = $this->resolveSchemas();
+
+        $tags = [HeadTags::title($meta->title)];
+
+        if (is_string($meta->canonical) && $meta->canonical !== '') {
+            $tags[] = HeadTags::link(['rel' => 'canonical', 'href' => $meta->canonical]);
+        }
+
+        $markdownAlternate = $this->resolveMarkdownAlternateUrl($meta);
+        if ($markdownAlternate !== null) {
+            $tags[] = HeadTags::link(['rel' => 'alternate', 'type' => 'text/markdown', 'href' => $markdownAlternate]);
+        }
+
+        $llmsDescribedByUrl = $markdownAlternate !== null ? $this->resolveLlmsDescribedByUrl() : null;
+        if ($llmsDescribedByUrl !== null) {
+            $tags[] = HeadTags::link(['rel' => 'describedby', 'href' => $llmsDescribedByUrl]);
+        }
+
+        foreach ($meta->alternates as $alternate) {
+            $tags[] = HeadTags::link(['rel' => 'alternate', 'hreflang' => $alternate['hreflang'], 'href' => $alternate['href']]);
+        }
+
+        foreach ($meta->paginationLinkTags as $link) {
+            $tags[] = HeadTags::link(['rel' => $link['rel'], 'href' => $link['href']]);
+        }
+
+        // Same DEFINE_META_TAGS extension point head() fires, so listener-added
+        // tags show up here too.
+        $metaTagMap = $this->applyTagOverrides($this->buildMetaTagMap($meta));
+        $app = Craft::$app;
+        if ($app?->getRequest() instanceof WebRequest) {
+            $entry = $app->getUrlManager()->getMatchedElement();
+            Event::trigger(
+                Plugin::class,
+                Plugin::EVENT_DEFINE_META_TAGS,
+                new DefineMetaTagsEvent($metaTagMap, $meta, $entry instanceof Entry ? $entry : null, $app->getRequest()),
+            );
+        }
+        array_push($tags, ...HeadTags::metaRowsToTags($metaTagMap));
+        array_push($tags, ...HeadTags::metaRowsToTags($meta->extraMetaTags));
+        array_push($tags, ...HeadTags::metaRowsToTags(HeadTags::aiUsageMetaTagRows($meta)));
+
+        if (!empty($schemas)) {
+            $tags[] = HeadTags::jsonLd(count($schemas) === 1 ? $schemas[0] : $schemas);
+        }
+
+        $breadcrumbJsonLd = Plugin::getInstance()->breadcrumbs->asJsonLd($this->breadcrumbs());
+        if ($breadcrumbJsonLd !== null) {
+            $tags[] = HeadTags::jsonLd($breadcrumbJsonLd);
+        }
+
+        return $tags;
     }
 
     public function setTag(string $name, string|int|float|bool|\Stringable|null $content): void
@@ -885,52 +956,7 @@ class BeaconVariable
      */
     private function buildMetaTagMap(SeoMeta $meta): array
     {
-        $tags = [];
-        if ($meta->description !== '') {
-            $tags['description'] = ['attr' => 'name', 'name' => 'description', 'content' => $meta->description];
-        }
-        if (!empty($meta->robots)) {
-            $tags['robots'] = ['attr' => 'name', 'name' => 'robots', 'content' => implode(', ', $meta->robots)];
-        }
-        // Each row: [source-array, key→tag-name map, attr type]
-        $isArticle = ($meta->openGraph['type'] ?? '') === 'article';
-        $groups = [
-            [$meta->openGraph, [
-                'title' => 'og:title',
-                'description' => 'og:description',
-                'type' => 'og:type',
-                'siteName' => 'og:site_name',
-                'url' => 'og:url',
-                'image' => 'og:image',
-                'imageWidth' => 'og:image:width',
-                'imageHeight' => 'og:image:height',
-                'imageAlt' => 'og:image:alt',
-                'locale' => 'og:locale',
-            ], 'property'],
-            [$meta->twitter, [
-                'card' => 'twitter:card',
-                'title' => 'twitter:title',
-                'description' => 'twitter:description',
-                'image' => 'twitter:image',
-                'site' => 'twitter:site',
-                'creator' => 'twitter:creator',
-            ], 'name'],
-        ];
-        if ($isArticle && !empty($meta->articleTimes)) {
-            $groups[] = [$meta->articleTimes, [
-                'publishedTime' => 'article:published_time',
-                'modifiedTime' => 'article:modified_time',
-            ], 'property'];
-        }
-        foreach ($groups as [$source, $map, $attr]) {
-            foreach ($map as $key => $name) {
-                $value = $source[$key] ?? null;
-                if (is_scalar($value) && (string) $value !== '') {
-                    $tags[$name] = ['attr' => $attr, 'name' => $name, 'content' => (string) $value];
-                }
-            }
-        }
-        return $tags;
+        return HeadTags::metaTagMap($meta);
     }
 
     /**
@@ -978,19 +1004,7 @@ class BeaconVariable
      */
     private function renderAiUsageMetaTags(SeoMeta $meta): string
     {
-        if (!AiUsagePolicy::isRestrictive($meta->aiUsagePolicy)) {
-            return '';
-        }
-        $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES);
-        $html = sprintf(
-            '<meta name="tdm-reservation" content="%d">' . "\n",
-            AiUsagePolicy::tdmReservation($meta->aiUsagePolicy),
-        );
-        $policyUrl = Plugin::$plugin?->settings->get()->aiUsagePolicyUrl;
-        if (is_string($policyUrl) && trim($policyUrl) !== '') {
-            $html .= sprintf('<meta name="tdm-policy" content="%s">' . "\n", $h(trim($policyUrl)));
-        }
-        return $html;
+        return $this->renderMetaTagMap(HeadTags::aiUsageMetaTagRows($meta));
     }
 
     private function applySeoHeaders(SeoMeta $meta, ?string $markdownAlternateUrl, ?string $llmsDescribedByUrl): void
