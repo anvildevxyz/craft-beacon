@@ -28,6 +28,7 @@ use craft\db\ActiveRecord;
  * @property bool $geoProvenanceSchemaEnabled
  * @property int|null $defaultSocialImageId
  * @property string|null $sectionSeoDefaults
+ * @property string|null $entryTypeMetaDefaults
  * @property int|null $metaCacheDuration
  * @property string|null $robotsDirectivesEnabled
  * @property bool $indexNowEnabled

@@ -456,6 +456,8 @@
         var cls, label;
         if (hasEntryValue) {
             cls = 'is-entry'; label = Craft.t('beacon', 'seoField.js.entry.override');
+        } else if (source === 'entryType') {
+            cls = 'is-section'; label = Craft.t('beacon', 'seoField.js.entry.type.mapping');
         } else if (source === 'section' || (source === undefined && hasSection)) {
             cls = 'is-section'; label = Craft.t('beacon', 'seoField.js.section.default');
         } else if (source === 'entry' || (source === undefined && hasEntryTitleFallback)) {

@@ -3,6 +3,7 @@
 namespace anvildev\beacon\services;
 
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Json;
 use anvildev\beacon\helpers\RecordCache;
 use anvildev\beacon\models\Settings;
@@ -178,6 +179,7 @@ class SettingsService extends Component
             identityType: $this->normalizeIdentityType($record->identityType ?? null),
             identityAdvanced: $this->decodeIdentityAdvanced($record->identityAdvanced ?? null),
             sectionSeoDefaults: $this->decodeSectionSeoDefaults($record->sectionSeoDefaults),
+            entryTypeMetaDefaults: $this->decodeEntryTypeMetaDefaults($record->entryTypeMetaDefaults ?? null),
             metaCacheDuration: $this->normalizeMetaCacheDuration($record->metaCacheDuration ?? null),
             staleThresholdDays: (int) $record->staleThresholdDays,
             botLogRetentionDays: (int) $record->botLogRetentionDays,
@@ -335,6 +337,7 @@ class SettingsService extends Component
         $record->identityType = $this->normalizeIdentityType($settings->identityType);
         $record->identityAdvanced = Json::encode($settings->identityAdvanced);
         $record->sectionSeoDefaults = Json::encode($settings->sectionSeoDefaults);
+        $record->entryTypeMetaDefaults = Json::encode($settings->entryTypeMetaDefaults);
         $record->metaCacheDuration = $this->normalizeMetaCacheDuration($settings->metaCacheDuration);
         $record->staleThresholdDays = $settings->staleThresholdDays;
         $record->botLogRetentionDays = $settings->botLogRetentionDays;
@@ -378,6 +381,39 @@ class SettingsService extends Component
         $record->save(false);
 
         $this->cached = $settings;
+    }
+
+    /**
+     * Decodes the stored entry-type meta mapping. Rows are normalized through
+     * {@see EntryTypeMetaMapping::normalizeRow()}, so stale or hand-edited
+     * values outside the allowed sets are dropped.
+     *
+     * @param array<mixed, mixed>|string|null $raw
+     * @return array<string,array<string,array<string,string>>>
+     */
+    private function decodeEntryTypeMetaDefaults(array|string|null $raw): array
+    {
+        $decoded = Json::decodeAssoc($raw);
+        if ($decoded === null) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($decoded as $sectionHandle => $types) {
+            if (!is_string($sectionHandle) || !is_array($types)) {
+                continue;
+            }
+            foreach ($types as $typeHandle => $row) {
+                if (!is_string($typeHandle) || !is_array($row)) {
+                    continue;
+                }
+                $normalized = EntryTypeMetaMapping::normalizeRow($row);
+                if ($normalized !== null) {
+                    $clean[$sectionHandle][$typeHandle] = $normalized;
+                }
+            }
+        }
+        return $clean;
     }
 
     /**

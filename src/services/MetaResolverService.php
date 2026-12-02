@@ -6,6 +6,7 @@ use anvildev\beacon\elements\AuthorElement;
 use anvildev\beacon\enums\Environment;
 use anvildev\beacon\helpers\AiUsagePolicy;
 use anvildev\beacon\helpers\Assets;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Ids;
 use anvildev\beacon\helpers\RobotsDirectives;
 use anvildev\beacon\models\SeoMeta;
@@ -19,6 +20,7 @@ use yii\base\Component;
 
 /**
  * @phpstan-import-type MetaTag from \anvildev\beacon\models\SeoMeta
+ * @phpstan-import-type MappedValues from EntryTypeMetaMapping
  */
 class MetaResolverService extends Component
 {
@@ -33,8 +35,16 @@ class MetaResolverService extends Component
     private array $resolveCache = [];
 
     /**
-     * Resolves the final SEO meta for an entry by layering entry-level field values
-     * over section and global defaults. Memoized per request so repeated calls in a
+     * Resolves the final SEO meta for an entry. Highest priority first:
+     *
+     *   1. the entry's Beacon SEO field (per-entry override);
+     *   2. the entry-type mapping — fields picked per (section, entry type)
+     *      in `entryTypeMetaDefaults`, see {@see EntryTypeMetaMapping};
+     *   3. the section title/description templates (`sectionSeoDefaults`);
+     *   4. the global templates and social defaults.
+     *
+     * A mapped title field replaces the `{title}` token, so the template
+     * still applies around it. Memoized per request so repeated calls in a
      * single element query are cheap.
      *
      * @param array<string,mixed> $entryFieldValue
@@ -57,6 +67,7 @@ class MetaResolverService extends Component
 
         $meta = new SeoMeta();
         $effectiveDefaults = $this->resolveEffectiveDefaults($geoDefaults, $entry);
+        $mapped = $this->entryTypeMappedValues($geoDefaults, $entry);
         $meta->sourceMap = [
             'title' => (isset($effectiveDefaults['titleTemplate']) && $effectiveDefaults['titleTemplate'] !== ($geoDefaults['titleTemplate'] ?? null)) ? 'section' : 'global',
             'description' => (isset($effectiveDefaults['descriptionTemplate']) && $effectiveDefaults['descriptionTemplate'] !== ($geoDefaults['descriptionTemplate'] ?? null)) ? 'section' : 'global',
@@ -75,6 +86,9 @@ class MetaResolverService extends Component
         if ($explicitTitle) {
             $meta->title = (string) $explicitTitle;
             $meta->sourceMap['title'] = 'entry';
+        } elseif ($mapped['title'] !== null) {
+            $meta->title = strtr($titleTemplate, ['{title}' => $mapped['title']] + $tokens);
+            $meta->sourceMap['title'] = 'entryType';
         } else {
             $meta->title = strtr($titleTemplate, $tokens);
         }
@@ -83,6 +97,9 @@ class MetaResolverService extends Component
         if ($explicitDescription !== '') {
             $meta->description = $explicitDescription;
             $meta->sourceMap['description'] = 'entry';
+        } elseif ($mapped['description'] !== null) {
+            $meta->description = $mapped['description'];
+            $meta->sourceMap['description'] = 'entryType';
         } else {
             $meta->description = $descriptionTemplate !== '' ? strtr($descriptionTemplate, $tokens) : '';
         }
@@ -116,10 +133,12 @@ class MetaResolverService extends Component
         }
 
         $effectiveUrl = $meta->canonical ?? $this->normalizePublicUrl($entryUrl);
-        $socialImage = $this->resolveSocialImage($entryFieldValue, $effectiveDefaults);
+        $socialImage = $this->resolveSocialImage($entryFieldValue, $effectiveDefaults, $mapped['imageAssetId']);
 
-        $defaultOgType = $this->bundleSchemaIncludesArticle($bundleSchemaTypes) ? 'article' : 'website';
-        $defaultTwitterCard = $socialImage !== null ? 'summary_large_image' : 'summary';
+        $defaultOgType = $mapped['ogType']
+            ?? ($this->bundleSchemaIncludesArticle($bundleSchemaTypes) ? 'article' : 'website');
+        $defaultTwitterCard = $mapped['twitterCard']
+            ?? ($socialImage !== null ? 'summary_large_image' : 'summary');
 
         $meta->articleTimes = $this->hydrateArticleTimes($entry);
 
@@ -278,6 +297,29 @@ class MetaResolverService extends Component
     }
 
     /**
+     * The entry-type mapping tier: values read from the fields mapped for the
+     * entry's (section, entry type) pair. All null when there is no entry or
+     * no mapping, so sites without a mapping see no change.
+     *
+     * Protected so unit tests can supply values without a Craft entry.
+     *
+     * @param array<string,mixed> $geoDefaults
+     * @return MappedValues
+     */
+    protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry): array
+    {
+        if (!$entry instanceof Entry) {
+            return EntryTypeMetaMapping::none();
+        }
+        $row = EntryTypeMetaMapping::rowFor(
+            $geoDefaults['entryTypeMetaDefaults'] ?? null,
+            $entry->getSection()?->handle,
+            $entry->getType()->handle,
+        );
+        return $row === [] ? EntryTypeMetaMapping::none() : EntryTypeMetaMapping::readValues($entry, $row);
+    }
+
+    /**
      * @param array<string,mixed>|null $overrides
      * @param array<string,mixed> $defaults
      * @return array<string,mixed>
@@ -303,14 +345,18 @@ class MetaResolverService extends Component
      * @param array<string,mixed> $geoDefaults
      * @return array{url: string, alt: ?string, width: ?int, height: ?int, includeDimensions: bool}|null
      */
-    private function resolveSocialImage(array $entryFieldValue, array $geoDefaults): ?array
+    private function resolveSocialImage(array $entryFieldValue, array $geoDefaults, ?int $mappedImageId = null): ?array
     {
         $direct = $entryFieldValue['ogImage'] ?? ($entryFieldValue['openGraph']['image'] ?? null);
         if (is_string($direct) && $direct !== '') {
             return ['url' => $direct, 'alt' => null, 'width' => null, 'height' => null, 'includeDimensions' => false];
         }
 
+        // Entry override → entry-type mapped image field → global default.
         $id = $entryFieldValue['ogImageId'] ?? null;
+        if ((!is_numeric($id) || (int) $id <= 0) && $mappedImageId !== null && $mappedImageId > 0) {
+            $id = $mappedImageId;
+        }
         if (!is_numeric($id) || (int) $id <= 0) {
             $fallbackId = $geoDefaults['defaultSocialImageId'] ?? null;
             if (!is_numeric($fallbackId) || (int) $fallbackId <= 0) {

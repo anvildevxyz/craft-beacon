@@ -32,7 +32,39 @@ If you don't want one of these features, don't install Beacon.
 
 | Key | Default | Notes |
 |---|---|---|
-| `sectionSeoDefaults` | `[]` | Map: `sectionHandle => ['titleTemplate' => …, 'descriptionTemplate' => …]`. Edited at `/admin/beacon/settings/content`. Precedence: Entry override → Section defaults → Global `titleTemplate` / `descriptionTemplate`. |
+| `sectionSeoDefaults` | `[]` | Map: `sectionHandle => ['titleTemplate' => …, 'descriptionTemplate' => …]`. Edited at `/admin/beacon/settings/content`. See [Resolution order](#resolution-order). |
+| `entryTypeMetaDefaults` | `[]` | Map: `sectionHandle => entryTypeHandle => row`. Edited at `/admin/beacon/settings/content`, in the **Entry type defaults** block of each section. See [Entry type defaults](#entry-type-defaults). |
+
+### Resolution order
+
+Beacon resolves the SEO meta of an entry through four tiers. The first tier that gives a value wins:
+
+1. **Per-entry override** — the entry's Beacon SEO field.
+2. **Entry type defaults** — the fields mapped for the entry's section and entry type (`entryTypeMetaDefaults`).
+3. **Section defaults** — the section's title and description templates (`sectionSeoDefaults`).
+4. **Global defaults** — `titleTemplate`, `descriptionTemplate`, `defaultSocialImageId`, and the automatic Open Graph type and Twitter card.
+
+A site with no entry type defaults gets the same output as before.
+
+`SeoMeta::$sourceMap` records the tier that supplied the title and the description: `entry`, `entryType`, `section`, or `global`. The SEO field in the entry editor shows the same source as a badge.
+
+### Entry type defaults
+
+Each row maps one entry type in one section. The same entry type in another section has its own row. All keys are optional.
+
+| Key | Allowed values | Effect |
+|---|---|---|
+| `titleField` | Handle of a Plain Text or CKEditor field in the entry type's layout | The field's text replaces the `{title}` token. The title template (section or global) still applies around it. For example, `{title} \| {siteName}` gives `Best Lasagne \| My Site`. |
+| `descriptionField` | Handle of a Plain Text or CKEditor field | The field's text becomes the description, instead of the description template. HTML is removed, and the text is shortened to 160 characters at a word boundary. |
+| `imageField` | Handle of an Assets field | The first image asset in the field becomes the social image, instead of `defaultSocialImageId`. The `socialImageTransform` applies. |
+| `ogType` | `website`, `article`, `profile`, `book` | Default `og:type`, instead of the automatic type (`article` when the entry type's schema bundle has an Article, else `website`). |
+| `twitterCard` | `summary`, `summary_large_image` | Default `twitter:card`, instead of the automatic card (`summary_large_image` when there is a social image, else `summary`). |
+
+When a mapped field is empty, or is no longer in the entry type's layout, Beacon uses the next tier. The Control Panel offers only fields of the allowed types, and drops values outside the allowed sets when you save.
+
+The per-entry Open Graph type and Twitter card overrides in the SEO field still win over `ogType` and `twitterCard`.
+
+> **Meta cache:** when `metaCacheDuration` is set, a change to these settings shows on cached entries only after the cache time ends, or after the entry is saved again. The same applies to section defaults.
 
 ### Template tokens
 

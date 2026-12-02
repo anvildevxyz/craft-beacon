@@ -9,6 +9,7 @@ namespace anvildev\beacon\models;
  *     titleTemplate: string,
  *     descriptionTemplate: string,
  *     sectionSeoDefaults: array<string,array<string,string>>,
+ *     entryTypeMetaDefaults: array<string,array<string,array<string,string>>>,
  *     metaCacheDuration: int|null,
  *     organization: array{
  *         name: string|null,
@@ -30,6 +31,7 @@ class Settings
     /**
      * @param array<string, mixed> $socialProfiles Map of platform key (twitter, facebook, etc.) → profile URL. Only known platforms in {@see \anvildev\beacon\helpers\SocialPlatforms::keys()} are honored.
      * @param array<string,array<string,string>> $sectionSeoDefaults
+     * @param array<string,array<string,array<string,string>>> $entryTypeMetaDefaults Map: `sectionHandle => entryTypeHandle => row`. A row may hold `titleField`, `descriptionField`, `imageField`, `ogType`, `twitterCard`. See {@see \anvildev\beacon\helpers\EntryTypeMetaMapping}.
      * @param IdentityAdvanced $identityAdvanced Whitelisted Schema.org identity keys (alternateName, legalName, description, address parts, etc.). Scalar fields are stored as strings; the `founder`, `knowsAbout`, and `knowsLanguage` keys hold `list<string>`.
      * @param array<string,bool>|null $robotsDirectivesEnabled Per-directive opt-in for the SEO field. `null` (fresh install / no settings row) enables the default four: noindex / nofollow / noarchive / nosnippet.
      * @param list<string> $geoMarkdownExcludedClasses CSS class names whose elements are stripped before HTML→Markdown conversion.
@@ -54,6 +56,7 @@ class Settings
         public string $identityType = 'Organization',
         public array $identityAdvanced = [],
         public array $sectionSeoDefaults = [],
+        public array $entryTypeMetaDefaults = [],
         public ?int $metaCacheDuration = null,
         public int $staleThresholdDays = 90,
         public int $botLogRetentionDays = 30,
@@ -152,6 +155,7 @@ class Settings
             'titleTemplate' => $this->titleTemplate,
             'descriptionTemplate' => $this->descriptionTemplate,
             'sectionSeoDefaults' => $this->sectionSeoDefaults,
+            'entryTypeMetaDefaults' => $this->entryTypeMetaDefaults,
             'metaCacheDuration' => $this->metaCacheDuration,
             'organization' => [
                 'name' => $this->organizationName,

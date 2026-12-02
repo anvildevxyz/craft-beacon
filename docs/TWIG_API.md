@@ -248,7 +248,9 @@ Calling `meta()` after `set()` reflects your overrides. Calling `meta()` is equi
 | `articleTimes` | `array\|null` | `publishedTime` / `modifiedTime` as ISO-8601 strings. Set when `og:type=article` |
 | `alternates` | `list<{hreflang, href}>` | Hreflang alternate pairs |
 | `paginationLinkTags` | `list<{rel, href}>` | `rel=prev` / `rel=next` pairs, set by `setPagination()` |
-| `sourceMap` | `array<string,string>` | Debug map of which field/layer supplied each resolved value |
+| `sourceMap` | `array<string,string>` | Debug map of which field/layer supplied each resolved value. For `title` and `description`: `entry`, `entryType`, `section`, or `global` |
+
+`title`, `description`, `openGraph.image`, `openGraph.type`, and `twitter.card` come from the [resolution order](SETTINGS.md#resolution-order): per-entry override → entry type defaults → section defaults → global defaults. A `set()` override in Twig applies after this order, so it wins over all four tiers.
 
 All `set()` overrides write to these properties directly, so the same key names are valid in `set()` calls.
 

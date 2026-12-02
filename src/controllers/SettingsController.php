@@ -5,6 +5,7 @@ namespace anvildev\beacon\controllers;
 use anvildev\beacon\elements\AuthorElement;
 use anvildev\beacon\helpers\AiUsagePolicy;
 use anvildev\beacon\helpers\BeaconPermissions;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Http;
 use anvildev\beacon\helpers\IdentityTypes;
 use anvildev\beacon\helpers\RobotsDirectives;
@@ -65,6 +66,9 @@ class SettingsController extends Controller
             'identityTypeOptions' => IdentityTypes::all(),
             'settings' => $settings,
             'sections' => Craft::$app->getEntries()->getAllSections(),
+            'entryTypeMetaPickerOptions' => $this->entryTypeMetaPickerOptions(),
+            'entryTypeMetaOgTypes' => EntryTypeMetaMapping::OG_TYPES,
+            'entryTypeMetaTwitterCards' => EntryTypeMetaMapping::TWITTER_CARDS,
             'sites' => Craft::$app->getSites()->getAllSites(),
             'renderCacheRows' => (int) Craft::$app->getDb()
                 ->createCommand('SELECT COUNT(*) FROM {{%beacon_render_cache}}')
@@ -123,6 +127,7 @@ class SettingsController extends Controller
         });
         $apply('identityAdvanced', fn(Settings $s, $v) => $s->identityAdvanced = $this->parseIdentityAdvanced((array) $v));
         $apply('sectionSeoDefaults', fn(Settings $s, $v) => $s->sectionSeoDefaults = $this->parseSectionSeoDefaults((array) $v));
+        $apply('entryTypeMetaDefaults', fn(Settings $s, $v) => $s->entryTypeMetaDefaults = $this->parseEntryTypeMetaDefaults((array) $v));
         // socialImageTransform is a developer concern — set it via config/beacon.php, not the CP.
         $apply('defaultSocialImageId', fn(Settings $s, $v) => $s->defaultSocialImageId = $this->viewableAssetIdFromSelector($v));
         $apply('geoMarkdownEnabled', $bool('geoMarkdownEnabled'));
@@ -181,6 +186,61 @@ class SettingsController extends Controller
 
         Craft::$app->getSession()->setNotice(Craft::t('beacon', 'flash.settings.settings.saved'));
         return $this->redirect('beacon/settings/' . $this->normalizeTab($params['tab'] ?? null));
+    }
+
+    /**
+     * The fields each entry type offers in the Content tab's mapping pickers.
+     *
+     * @return array<string,array<string,array{text: list<array{handle: string, name: string}>, image: list<array{handle: string, name: string}>}>>
+     */
+    private function entryTypeMetaPickerOptions(): array
+    {
+        $out = [];
+        foreach (Craft::$app->getEntries()->getAllSections() as $section) {
+            foreach ($section->getEntryTypes() as $entryType) {
+                $out[$section->handle][$entryType->handle] = EntryTypeMetaMapping::pickerOptions($entryType);
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Keeps only mapping rows for a real (section, entry type) pair, and only
+     * field handles that the entry type's layout has with an allowed field
+     * type. Values outside the allowed OG/Twitter sets are dropped by
+     * {@see EntryTypeMetaMapping::normalizeRow()}.
+     *
+     * @param array<mixed> $raw
+     * @return array<string,array<string,array<string,string>>>
+     */
+    private function parseEntryTypeMetaDefaults(array $raw): array
+    {
+        $out = [];
+        foreach (Craft::$app->getEntries()->getAllSections() as $section) {
+            $postedTypes = $raw[$section->handle] ?? null;
+            if (!is_array($postedTypes)) {
+                continue;
+            }
+            foreach ($section->getEntryTypes() as $entryType) {
+                $row = $postedTypes[$entryType->handle] ?? null;
+                if (!is_array($row)) {
+                    continue;
+                }
+                $options = EntryTypeMetaMapping::pickerOptions($entryType);
+                $textHandles = array_column($options['text'], 'handle');
+                $imageHandles = array_column($options['image'], 'handle');
+                foreach (['titleField' => $textHandles, 'descriptionField' => $textHandles, 'imageField' => $imageHandles] as $key => $allowed) {
+                    if (isset($row[$key]) && !in_array($row[$key], $allowed, true)) {
+                        unset($row[$key]);
+                    }
+                }
+                $normalized = EntryTypeMetaMapping::normalizeRow($row);
+                if ($normalized !== null) {
+                    $out[$section->handle][$entryType->handle] = $normalized;
+                }
+            }
+        }
+        return $out;
     }
 
     /**

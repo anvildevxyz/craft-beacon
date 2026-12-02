@@ -91,8 +91,58 @@
                             </select>
                         </div>
                     </div>
+                    {{ _self.entryTypeMappings(section, settings.entryTypeMetaDefaults[section.handle] ?? {}, entryTypeMetaPickerOptions[section.handle] ?? {}, entryTypeMetaOgTypes, entryTypeMetaTwitterCards) }}
                 </td>
             </tr>
         {% endfor %}
     </tbody>
 </table>
+
+{#
+ # Entry type defaults (issue #61): per (section, entry type), the fields that
+ # feed the SEO title, description and social image, plus default OG type and
+ # Twitter card. Every select posts a value, so clearing a select clears it.
+ #}
+{% macro entryTypeMappings(section, mappings, pickerOptions, ogTypes, twitterCards) %}
+    {%- set baseName = 'entryTypeMetaDefaults[' ~ section.handle ~ ']' -%}
+    <div class="beacon-entry-type-mappings">
+        <div class="beacon-field__label">{{ 'settings.content.entryTypeMapping.heading'|t('beacon') }}</div>
+        <p class="light">{{ 'settings.content.entryTypeMapping.instructions'|t('beacon') }}</p>
+        {% for entryType in section.getEntryTypes() %}
+            {%- set row = mappings[entryType.handle] ?? {} -%}
+            {%- set options = pickerOptions[entryType.handle] ?? { text: [], image: [] } -%}
+            {%- set name = baseName ~ '[' ~ entryType.handle ~ ']' -%}
+            <fieldset class="beacon-entry-type-mapping" data-entry-type="{{ entryType.handle }}">
+                <legend>
+                    <strong>{{ entryType.name }}</strong>
+                    <span class="light code">{{ entryType.handle }}</span>
+                </legend>
+                <div class="beacon-entry-type-mapping__grid">
+                    {% for key in ['titleField', 'descriptionField'] %}
+                        {{ _self.mappingSelect(name ~ '[' ~ key ~ ']', ('settings.content.entryTypeMapping.' ~ key)|t('beacon'), options.text, row[key] ?? '', 'settings.content.entryTypeMapping.none'|t('beacon')) }}
+                    {% endfor %}
+                    {{ _self.mappingSelect(name ~ '[imageField]', 'settings.content.entryTypeMapping.imageField'|t('beacon'), options.image, row.imageField ?? '', 'settings.content.entryTypeMapping.none'|t('beacon')) }}
+                    {{ _self.mappingSelect(name ~ '[ogType]', 'settings.content.entryTypeMapping.ogType'|t('beacon'), ogTypes|map(t => { handle: t, name: t }), row.ogType ?? '', 'settings.content.entryTypeMapping.auto'|t('beacon')) }}
+                    {{ _self.mappingSelect(name ~ '[twitterCard]', 'settings.content.entryTypeMapping.twitterCard'|t('beacon'), twitterCards|map(c => { handle: c, name: c }), row.twitterCard ?? '', 'settings.content.entryTypeMapping.auto'|t('beacon')) }}
+                </div>
+                {% if options.text is empty and options.image is empty %}
+                    <p class="light">{{ 'settings.content.entryTypeMapping.noFields'|t('beacon') }}</p>
+                {% endif %}
+            </fieldset>
+        {% endfor %}
+    </div>
+{% endmacro %}
+
+{% macro mappingSelect(name, label, choices, current, emptyLabel) %}
+    <div class="beacon-field">
+        <label class="beacon-field__label">{{ label }}</label>
+        <div class="select">
+            <select name="{{ name }}">
+                <option value="">{{ emptyLabel }}</option>
+                {% for choice in choices %}
+                    <option value="{{ choice.handle }}"{{ current == choice.handle ? ' selected' : '' }}>{{ choice.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+{% endmacro %}
