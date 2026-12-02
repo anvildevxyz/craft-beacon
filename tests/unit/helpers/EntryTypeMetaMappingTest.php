@@ -52,23 +52,42 @@ class EntryTypeMetaMappingTest extends TestCase
         $this->assertNull(EntryTypeMetaMapping::normalizeRow([]));
     }
 
-    public function testRowForReturnsTheRowOfTheSectionAndEntryTypePairOnly(): void
+    public function testNormalizeMapCleansEveryRowAndDropsEmptyOnes(): void
     {
-        $map = [
+        $map = EntryTypeMetaMapping::normalizeMap([
             'recipes' => [
-                'recipe' => ['descriptionField' => 'summary'],
-                'collection' => ['ogType' => 'website'],
+                'recipe' => ['descriptionField' => ' summary ', 'ogType' => 'video.movie'],
+                'collection' => ['ogType' => ''],
             ],
-            'news' => ['article' => ['ogType' => 'article']],
-        ];
+            'news' => 'not-an-array',
+            7 => ['x' => ['ogType' => 'article']],
+        ]);
 
-        $this->assertSame(['descriptionField' => 'summary'], EntryTypeMetaMapping::rowFor($map, 'recipes', 'recipe'));
-        $this->assertSame(['ogType' => 'website'], EntryTypeMetaMapping::rowFor($map, 'recipes', 'collection'));
-        $this->assertSame([], EntryTypeMetaMapping::rowFor($map, 'news', 'recipe'), 'same type handle in another section must not match');
-        $this->assertSame([], EntryTypeMetaMapping::rowFor($map, 'pages', 'page'));
-        $this->assertSame([], EntryTypeMetaMapping::rowFor($map, null, 'recipe'));
-        $this->assertSame([], EntryTypeMetaMapping::rowFor($map, 'recipes', ''));
-        $this->assertSame([], EntryTypeMetaMapping::rowFor('not-an-array', 'recipes', 'recipe'));
+        $this->assertSame(['recipes' => ['recipe' => ['descriptionField' => 'summary']]], $map);
+    }
+
+    public function testNormalizeMapAppliesTheRowFilter(): void
+    {
+        $seen = [];
+        $map = EntryTypeMetaMapping::normalizeMap(
+            [
+                'recipes' => [
+                    'recipe' => ['titleField' => 'unknownField', 'ogType' => 'article'],
+                    'gone' => ['ogType' => 'article'],
+                ],
+            ],
+            static function(string $section, string $type, array $row) use (&$seen): ?array {
+                $seen[] = "$section/$type";
+                if ($type === 'gone') {
+                    return null;
+                }
+                unset($row['titleField']);
+                return $row;
+            },
+        );
+
+        $this->assertSame(['recipes/recipe', 'recipes/gone'], $seen);
+        $this->assertSame(['recipes' => ['recipe' => ['ogType' => 'article']]], $map);
     }
 
     public function testToPlainTextStripsHtmlDecodesEntitiesAndCollapsesWhitespace(): void
@@ -100,25 +119,6 @@ class EntryTypeMetaMappingTest extends TestCase
         $this->assertNull(EntryTypeMetaMapping::toPlainText(['array']));
     }
 
-    public function testTruncateKeepsShortTextAndCutsLongTextAtAWordBoundary(): void
-    {
-        $this->assertSame('Short text.', EntryTypeMetaMapping::truncate('Short text.', 160));
-
-        $long = str_repeat('word ', 50);
-        $cut = EntryTypeMetaMapping::truncate(trim($long), 160);
-
-        $this->assertLessThanOrEqual(160, mb_strlen($cut));
-        $this->assertStringEndsWith('word…', $cut);
-    }
-
-    public function testTruncateCutsMidWordWhenThereIsNoUsefulBoundary(): void
-    {
-        $cut = EntryTypeMetaMapping::truncate(str_repeat('x', 300), 160);
-
-        $this->assertSame(160, mb_strlen($cut));
-        $this->assertStringEndsWith('…', $cut);
-    }
-
     public function testFieldTypeRules(): void
     {
         $this->assertTrue(EntryTypeMetaMapping::isTextField(new PlainText()));
@@ -127,13 +127,5 @@ class EntryTypeMetaMappingTest extends TestCase
 
         $this->assertTrue(EntryTypeMetaMapping::isImageField(new Assets()));
         $this->assertFalse(EntryTypeMetaMapping::isImageField(new PlainText()));
-    }
-
-    public function testNoneHasEveryKeySetToNull(): void
-    {
-        $this->assertSame(
-            ['title' => null, 'description' => null, 'imageAssetId' => null, 'ogType' => null, 'twitterCard' => null],
-            EntryTypeMetaMapping::none(),
-        );
     }
 }

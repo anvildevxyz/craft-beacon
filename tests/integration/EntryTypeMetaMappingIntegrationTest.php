@@ -4,6 +4,7 @@ namespace anvildev\beacon\tests\integration;
 
 use anvildev\beacon\fields\BeaconSeoField;
 use anvildev\beacon\models\SeoMeta;
+use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\variables\BeaconVariable;
 use Craft;
@@ -260,23 +261,28 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
      */
     private function saveMapping(array $mapping): void
     {
-        $settingsService = Plugin::getInstance()->settings;
-        $settings = $settingsService->get();
-        $settings->entryTypeMetaDefaults = $mapping;
-        $settingsService->save($settings);
-        // save() keeps the passed object as its cache. Drop it, so the next
-        // read goes through the decoder, as a real request would.
-        $cached = (new ReflectionObject($settingsService))->getProperty('cached');
-        $cached->setAccessible(true);
-        $cached->setValue($settingsService, null);
+        $this->saveSettings(static fn(Settings $s) => $s->entryTypeMetaDefaults = $mapping);
     }
 
     private function saveSectionTitleTemplate(string $template): void
     {
+        $this->saveSettings(static fn(Settings $s) => $s->sectionSeoDefaults = ['mapRecipes' => ['titleTemplate' => $template, 'descriptionTemplate' => '']]);
+    }
+
+    /**
+     * Changes and saves the settings, then drops the service's cached copy
+     * (save() keeps the passed object), so the next read goes through the
+     * decoder, as a real request would.
+     */
+    private function saveSettings(callable $change): void
+    {
         $settingsService = Plugin::getInstance()->settings;
         $settings = $settingsService->get();
-        $settings->sectionSeoDefaults = ['mapRecipes' => ['titleTemplate' => $template, 'descriptionTemplate' => '']];
+        $change($settings);
         $settingsService->save($settings);
+        $cached = (new ReflectionObject($settingsService))->getProperty('cached');
+        $cached->setAccessible(true);
+        $cached->setValue($settingsService, null);
     }
 
     private function resolveFor(Entry $entry): SeoMeta

@@ -5,6 +5,7 @@ namespace anvildev\beacon\services;
 use anvildev\beacon\helpers\ElementHtmlRenderer;
 use anvildev\beacon\helpers\GeoMarkdownFrontMatter;
 use anvildev\beacon\helpers\SeoFieldReader;
+use anvildev\beacon\helpers\Strings;
 use anvildev\beacon\models\AiMarkdownOverride;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\services\markdown\HtmlChromeStripper;
@@ -233,16 +234,7 @@ class GeoMarkdownExportService extends Component
 
     private function truncateBody(string $body, int $maxChars): string
     {
-        $body = trim($body);
-        if ($body === '' || mb_strlen($body) <= $maxChars) {
-            return $body;
-        }
-        $slice = trim(mb_substr($body, 0, $maxChars));
-        $lastSpace = mb_strrpos($slice, ' ');
-        if ($lastSpace !== false && $lastSpace > (int) floor($maxChars * 0.6)) {
-            $slice = mb_substr($slice, 0, $lastSpace);
-        }
-        return rtrim($slice, " \t\n\r\0\x0B.,;:") . '...';
+        return Strings::truncateAtWord($body, $maxChars);
     }
 
     private function resolveBodyText(ElementInterface $element, string $primaryHandle): ?string

@@ -14,11 +14,15 @@ use anvildev\beacon\helpers\Strings;
 use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
 use Craft;
+use craft\models\Section;
 use craft\queue\jobs\UpdateElementSlugsAndUris;
 use craft\web\Controller;
 use yii\caching\TagDependency;
 use yii\web\Response;
 
+/**
+ * @phpstan-import-type MappingMap from EntryTypeMetaMapping
+ */
 class SettingsController extends Controller
 {
     use AssetSelectorTrait;
@@ -61,12 +65,13 @@ class SettingsController extends Controller
     private function renderSettingsTemplate(string $selectedSettingsSubnavItem): Response
     {
         $settings = Plugin::$plugin->settings->get();
+        $sections = Craft::$app->getEntries()->getAllSections();
         return $this->renderTemplate('beacon/settings/index', [
             'selectedSettingsSubnavItem' => $selectedSettingsSubnavItem,
             'identityTypeOptions' => IdentityTypes::all(),
             'settings' => $settings,
-            'sections' => Craft::$app->getEntries()->getAllSections(),
-            'entryTypeMetaPickerOptions' => $this->entryTypeMetaPickerOptions(),
+            'sections' => $sections,
+            'entryTypeMetaPickerOptions' => $this->entryTypeMetaPickerOptions($sections),
             'entryTypeMetaOgTypes' => EntryTypeMetaMapping::OG_TYPES,
             'entryTypeMetaTwitterCards' => EntryTypeMetaMapping::TWITTER_CARDS,
             'sites' => Craft::$app->getSites()->getAllSites(),
@@ -191,12 +196,13 @@ class SettingsController extends Controller
     /**
      * The fields each entry type offers in the Content tab's mapping pickers.
      *
+     * @param list<Section> $sections
      * @return array<string,array<string,array{text: list<array{handle: string, name: string}>, image: list<array{handle: string, name: string}>}>>
      */
-    private function entryTypeMetaPickerOptions(): array
+    private function entryTypeMetaPickerOptions(array $sections): array
     {
         $out = [];
-        foreach (Craft::$app->getEntries()->getAllSections() as $section) {
+        foreach ($sections as $section) {
             foreach ($section->getEntryTypes() as $entryType) {
                 $out[$section->handle][$entryType->handle] = EntryTypeMetaMapping::pickerOptions($entryType);
             }
@@ -207,40 +213,38 @@ class SettingsController extends Controller
     /**
      * Keeps only mapping rows for a real (section, entry type) pair, and only
      * field handles that the entry type's layout has with an allowed field
-     * type. Values outside the allowed OG/Twitter sets are dropped by
-     * {@see EntryTypeMetaMapping::normalizeRow()}.
+     * type. {@see EntryTypeMetaMapping::normalizeMap()} drops the rest.
      *
      * @param array<mixed> $raw
-     * @return array<string,array<string,array<string,string>>>
+     * @return MappingMap
      */
     private function parseEntryTypeMetaDefaults(array $raw): array
     {
-        $out = [];
+        $entryTypes = [];
         foreach (Craft::$app->getEntries()->getAllSections() as $section) {
-            $postedTypes = $raw[$section->handle] ?? null;
-            if (!is_array($postedTypes)) {
-                continue;
-            }
             foreach ($section->getEntryTypes() as $entryType) {
-                $row = $postedTypes[$entryType->handle] ?? null;
-                if (!is_array($row)) {
-                    continue;
-                }
-                $options = EntryTypeMetaMapping::pickerOptions($entryType);
-                $textHandles = array_column($options['text'], 'handle');
-                $imageHandles = array_column($options['image'], 'handle');
-                foreach (['titleField' => $textHandles, 'descriptionField' => $textHandles, 'imageField' => $imageHandles] as $key => $allowed) {
-                    if (isset($row[$key]) && !in_array($row[$key], $allowed, true)) {
-                        unset($row[$key]);
-                    }
-                }
-                $normalized = EntryTypeMetaMapping::normalizeRow($row);
-                if ($normalized !== null) {
-                    $out[$section->handle][$entryType->handle] = $normalized;
-                }
+                $entryTypes[$section->handle][$entryType->handle] = $entryType;
             }
         }
-        return $out;
+
+        return EntryTypeMetaMapping::normalizeMap($raw, static function(string $sectionHandle, string $typeHandle, array $row) use ($entryTypes): ?array {
+            $entryType = $entryTypes[$sectionHandle][$typeHandle] ?? null;
+            if ($entryType === null) {
+                return null;
+            }
+            $options = EntryTypeMetaMapping::pickerOptions($entryType);
+            $allowed = [
+                'titleField' => array_column($options['text'], 'handle'),
+                'descriptionField' => array_column($options['text'], 'handle'),
+                'imageField' => array_column($options['image'], 'handle'),
+            ];
+            foreach ($allowed as $key => $handles) {
+                if (isset($row[$key]) && !in_array($row[$key], $handles, true)) {
+                    unset($row[$key]);
+                }
+            }
+            return $row;
+        });
     }
 
     /**

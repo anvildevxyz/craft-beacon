@@ -4,6 +4,7 @@ namespace anvildev\beacon\tests\unit\services;
 
 use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\services\MetaResolverService;
+use craft\elements\Asset;
 use craft\elements\Entry;
 use PHPUnit\Framework\TestCase;
 
@@ -109,10 +110,38 @@ class MetaResolverEntryTypeTierTest extends TestCase
 
     public function testMappedImageIsIgnoredWhenTheEntryHasADirectImageUrl(): void
     {
-        $meta = $this->resolver(['imageAssetId' => 999999])
+        $meta = $this->resolver(['image' => $this->createMock(Asset::class)])
             ->resolve(['ogImage' => 'https://example.test/editor.jpg'], 'Lasagne', 'My Site', self::GEO_DEFAULTS);
 
         $this->assertSame('https://example.test/editor.jpg', ($meta->openGraph['image'] ?? null));
+    }
+
+    public function testFieldsTheEntryOverridesAreNotRead(): void
+    {
+        $resolver = new class() extends MetaResolverService {
+            /** @var list<string>|null */
+            public ?array $lastSkip = null;
+
+            protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry, array $skip): array
+            {
+                $this->lastSkip = $skip;
+                return EntryTypeMetaMapping::none();
+            }
+        };
+
+        $resolver->resolve(
+            ['title' => 'Editor title', 'description' => 'Editor description.', 'ogImage' => 'https://example.test/a.jpg'],
+            'Lasagne',
+            'My Site',
+            self::GEO_DEFAULTS,
+        );
+        $this->assertSame(['title', 'description', 'image'], $resolver->lastSkip);
+
+        $resolver->resolve(['openGraph' => ['image' => 'https://example.test/a.jpg']], 'Lasagne', 'My Site', self::GEO_DEFAULTS);
+        $this->assertSame(['image'], $resolver->lastSkip);
+
+        $resolver->resolve(['description' => '   '], 'Lasagne', 'My Site', self::GEO_DEFAULTS);
+        $this->assertSame([], $resolver->lastSkip, 'a blank description is not an override');
     }
 
     /**
@@ -131,7 +160,7 @@ class MetaResolverEntryTypeTierTest extends TestCase
                 parent::__construct();
             }
 
-            protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry): array
+            protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry, array $skip): array
             {
                 /** @phpstan-ignore-next-line return.type */
                 return $this->mapped;

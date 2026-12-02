@@ -17,6 +17,27 @@ final class Strings
         return array_values(array_filter($lines, static fn(string $l): bool => $l !== ''));
     }
 
+    /**
+     * Shortens text to a word boundary when it is longer than $maxChars, and
+     * appends $ellipsis. The cut falls back to mid-word when the last space
+     * is in the first 60% of the limit. With $ellipsisWithinLimit, the
+     * result including the ellipsis fits in $maxChars.
+     */
+    public static function truncateAtWord(string $text, int $maxChars, string $ellipsis = '...', bool $ellipsisWithinLimit = false): string
+    {
+        $text = trim($text);
+        if ($text === '' || mb_strlen($text) <= $maxChars) {
+            return $text;
+        }
+        $budget = $ellipsisWithinLimit ? $maxChars - mb_strlen($ellipsis) : $maxChars;
+        $slice = trim(mb_substr($text, 0, $budget));
+        $lastSpace = mb_strrpos($slice, ' ');
+        if ($lastSpace !== false && $lastSpace > (int) floor($maxChars * 0.6)) {
+            $slice = mb_substr($slice, 0, $lastSpace);
+        }
+        return rtrim($slice, " \t\n\r\0\x0B.,;:") . $ellipsis;
+    }
+
     public static function trimToNull(mixed $value): ?string
     {
         return is_string($value) && ($v = trim($value)) !== '' ? $v : null;

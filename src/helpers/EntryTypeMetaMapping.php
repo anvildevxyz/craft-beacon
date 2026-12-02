@@ -28,10 +28,11 @@ use Throwable;
  *     ogType?: string,
  *     twitterCard?: string,
  * }
+ * @phpstan-type MappingMap array<string, array<string, MappingRow>>
  * @phpstan-type MappedValues array{
  *     title: ?string,
  *     description: ?string,
- *     imageAssetId: ?int,
+ *     image: ?Asset,
  *     ogType: ?string,
  *     twitterCard: ?string,
  * }
@@ -51,6 +52,8 @@ final class EntryTypeMetaMapping
 
     private const FIELD_KEYS = ['titleField', 'descriptionField', 'imageField'];
 
+    private const ENUM_KEYS = ['ogType' => self::OG_TYPES, 'twitterCard' => self::TWITTER_CARDS];
+
     /**
      * An empty result: no mapping applies.
      *
@@ -58,7 +61,7 @@ final class EntryTypeMetaMapping
      */
     public static function none(): array
     {
-        return ['title' => null, 'description' => null, 'imageAssetId' => null, 'ogType' => null, 'twitterCard' => null];
+        return ['title' => null, 'description' => null, 'image' => null, 'ogType' => null, 'twitterCard' => null];
     }
 
     /**
@@ -77,60 +80,79 @@ final class EntryTypeMetaMapping
                 $out[$key] = $value;
             }
         }
-        $ogType = is_string($row['ogType'] ?? null) ? trim($row['ogType']) : '';
-        if (in_array($ogType, self::OG_TYPES, true)) {
-            $out['ogType'] = $ogType;
-        }
-        $twitterCard = is_string($row['twitterCard'] ?? null) ? trim($row['twitterCard']) : '';
-        if (in_array($twitterCard, self::TWITTER_CARDS, true)) {
-            $out['twitterCard'] = $twitterCard;
+        foreach (self::ENUM_KEYS as $key => $allowed) {
+            $value = is_string($row[$key] ?? null) ? trim($row[$key]) : '';
+            if (in_array($value, $allowed, true)) {
+                $out[$key] = $value;
+            }
         }
 
         return $out === [] ? null : $out;
     }
 
     /**
-     * The mapping row for a (section, entry type) pair, or an empty array.
+     * Normalizes a whole `sectionHandle => entryTypeHandle => row` map.
+     * $rowFilter can remove keys from a row before it is normalized, or
+     * return null to drop the row; it gets the section and entry type handles.
      *
-     * @param mixed $map The stored `entryTypeMetaDefaults` setting.
-     * @return MappingRow
+     * @param array<mixed> $raw
+     * @param (callable(string, string, array<mixed>): ?array<mixed>)|null $rowFilter
+     * @return MappingMap
      */
-    public static function rowFor(mixed $map, ?string $sectionHandle, ?string $entryTypeHandle): array
+    public static function normalizeMap(array $raw, ?callable $rowFilter = null): array
     {
-        if (!is_array($map) || $sectionHandle === null || $sectionHandle === '' || $entryTypeHandle === null || $entryTypeHandle === '') {
-            return [];
+        $out = [];
+        foreach ($raw as $sectionHandle => $types) {
+            if (!is_string($sectionHandle) || !is_array($types)) {
+                continue;
+            }
+            foreach ($types as $typeHandle => $row) {
+                if (!is_string($typeHandle) || !is_array($row)) {
+                    continue;
+                }
+                if ($rowFilter !== null) {
+                    $row = $rowFilter($sectionHandle, $typeHandle, $row);
+                    if ($row === null) {
+                        continue;
+                    }
+                }
+                $normalized = self::normalizeRow($row);
+                if ($normalized !== null) {
+                    $out[$sectionHandle][$typeHandle] = $normalized;
+                }
+            }
         }
-        $row = $map[$sectionHandle][$entryTypeHandle] ?? null;
-        if (!is_array($row)) {
-            return [];
-        }
-        return self::normalizeRow($row) ?? [];
+        return $out;
     }
 
     /**
      * Reads the mapped values off an entry. A mapped field that is missing
      * from the entry's layout, has the wrong type, or is empty gives null, so
-     * the resolver falls through to the next tier.
+     * the resolver falls through to the next tier. Keys listed in $skip are
+     * not read — the resolver passes the values the entry already overrides.
      *
      * @param MappingRow $row
+     * @param list<'title'|'description'|'image'> $skip
      * @return MappedValues
      */
-    public static function readValues(Entry $entry, array $row): array
+    public static function readValues(Entry $entry, array $row, array $skip = []): array
     {
         $values = self::none();
-        if ($row === []) {
-            return $values;
-        }
+        $titleHandle = in_array('title', $skip, true) ? null : ($row['titleField'] ?? null);
+        $descriptionHandle = in_array('description', $skip, true) ? null : ($row['descriptionField'] ?? null);
+        $imageHandle = in_array('image', $skip, true) ? null : ($row['imageField'] ?? null);
 
-        if (isset($row['titleField'])) {
-            $values['title'] = self::readText($entry, $row['titleField']);
+        if ($titleHandle !== null) {
+            $values['title'] = self::readText($entry, $titleHandle);
         }
-        if (isset($row['descriptionField'])) {
-            $text = self::readText($entry, $row['descriptionField']);
-            $values['description'] = $text !== null ? self::truncate($text, self::DESCRIPTION_MAX_CHARS) : null;
+        if ($descriptionHandle !== null) {
+            $text = self::readText($entry, $descriptionHandle);
+            $values['description'] = $text !== null
+                ? Strings::truncateAtWord($text, self::DESCRIPTION_MAX_CHARS, '…', true)
+                : null;
         }
-        if (isset($row['imageField'])) {
-            $values['imageAssetId'] = self::readImageAssetId($entry, $row['imageField']);
+        if ($imageHandle !== null) {
+            $values['image'] = self::readImage($entry, $imageHandle);
         }
         $values['ogType'] = $row['ogType'] ?? null;
         $values['twitterCard'] = $row['twitterCard'] ?? null;
@@ -178,38 +200,19 @@ final class EntryTypeMetaMapping
      */
     public static function toPlainText(mixed $value): ?string
     {
-        if ($value instanceof Stringable || is_scalar($value)) {
-            $value = (string) $value;
-        } else {
+        if (!$value instanceof Stringable && !is_scalar($value)) {
             return null;
         }
         // Keep words apart when block tags are removed (`<p>a</p><p>b</p>`).
-        $value = (string) preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', ' $0', $value);
+        $value = (string) preg_replace('/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/i', ' $0', (string) $value);
         $text = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = trim((string) preg_replace('/\s+/u', ' ', $text));
         return $text !== '' ? $text : null;
     }
 
-    /**
-     * Shortens text to at most $max characters at a word boundary, with an
-     * ellipsis. Text that already fits is returned unchanged.
-     */
-    public static function truncate(string $text, int $max): string
-    {
-        if (mb_strlen($text) <= $max) {
-            return $text;
-        }
-        $cut = mb_substr($text, 0, $max - 1);
-        $lastSpace = mb_strrpos($cut, ' ');
-        if ($lastSpace !== false && $lastSpace > (int) ($max * 0.6)) {
-            $cut = mb_substr($cut, 0, $lastSpace);
-        }
-        return rtrim($cut, " \t\n\r\0\x0B,;:.-") . '…';
-    }
-
     private static function readText(Entry $entry, string $handle): ?string
     {
-        $field = self::layoutField($entry, $handle);
+        $field = $entry->getFieldLayout()?->getFieldByHandle($handle);
         if ($field === null || !self::isTextField($field)) {
             return null;
         }
@@ -220,9 +223,9 @@ final class EntryTypeMetaMapping
         }
     }
 
-    private static function readImageAssetId(Entry $entry, string $handle): ?int
+    private static function readImage(Entry $entry, string $handle): ?Asset
     {
-        $field = self::layoutField($entry, $handle);
+        $field = $entry->getFieldLayout()?->getFieldByHandle($handle);
         if ($field === null || !self::isImageField($field)) {
             return null;
         }
@@ -234,25 +237,16 @@ final class EntryTypeMetaMapping
 
         if ($value instanceof AssetQuery) {
             $asset = (clone $value)->kind(Asset::KIND_IMAGE)->one();
-            return $asset instanceof Asset ? (int) $asset->id : null;
+            return $asset instanceof Asset ? $asset : null;
         }
         if (is_iterable($value)) {
             // Eager-loaded relation: an ElementCollection of assets.
             foreach ($value as $asset) {
                 if ($asset instanceof Asset && $asset->kind === Asset::KIND_IMAGE) {
-                    return (int) $asset->id;
+                    return $asset;
                 }
             }
         }
         return null;
-    }
-
-    private static function layoutField(Entry $entry, string $handle): ?FieldInterface
-    {
-        try {
-            return $entry->getFieldLayout()?->getFieldByHandle($handle);
-        } catch (Throwable) {
-            return null;
-        }
     }
 }

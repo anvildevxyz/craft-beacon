@@ -27,6 +27,27 @@ class StringsTest extends TestCase
         $this->assertSame(['  a  ', 'b'], Strings::splitLines("  a  \n\nb", false));
     }
 
+    public function testTruncateAtWordKeepsShortText(): void
+    {
+        $this->assertSame('Short text.', Strings::truncateAtWord('  Short text.  ', 160));
+    }
+
+    public function testTruncateAtWordCutsAtAWordBoundaryWithTheEllipsisInsideTheLimit(): void
+    {
+        $cut = Strings::truncateAtWord(trim(str_repeat('word ', 50)), 160, '…', true);
+
+        $this->assertLessThanOrEqual(160, mb_strlen($cut));
+        $this->assertStringEndsWith('word…', $cut);
+    }
+
+    public function testTruncateAtWordCutsMidWordWhenThereIsNoUsefulBoundary(): void
+    {
+        $cut = Strings::truncateAtWord(str_repeat('x', 300), 160, '…', true);
+
+        $this->assertSame(160, mb_strlen($cut));
+        $this->assertStringEndsWith('…', $cut);
+    }
+
     public function testTrimToNullReturnsTrimmedString(): void
     {
         $this->assertSame('x', Strings::trimToNull('  x  '));

@@ -11,6 +11,9 @@ use anvildev\beacon\records\SettingsRecord;
 use Craft;
 use yii\base\Component;
 
+/**
+ * @phpstan-import-type MappingMap from EntryTypeMetaMapping
+ */
 class SettingsService extends Component
 {
     private ?Settings $cached = null;
@@ -385,35 +388,15 @@ class SettingsService extends Component
 
     /**
      * Decodes the stored entry-type meta mapping. Rows are normalized through
-     * {@see EntryTypeMetaMapping::normalizeRow()}, so stale or hand-edited
+     * {@see EntryTypeMetaMapping::normalizeMap()}, so stale or hand-edited
      * values outside the allowed sets are dropped.
      *
      * @param array<mixed, mixed>|string|null $raw
-     * @return array<string,array<string,array<string,string>>>
+     * @return MappingMap
      */
     private function decodeEntryTypeMetaDefaults(array|string|null $raw): array
     {
-        $decoded = Json::decodeAssoc($raw);
-        if ($decoded === null) {
-            return [];
-        }
-
-        $clean = [];
-        foreach ($decoded as $sectionHandle => $types) {
-            if (!is_string($sectionHandle) || !is_array($types)) {
-                continue;
-            }
-            foreach ($types as $typeHandle => $row) {
-                if (!is_string($typeHandle) || !is_array($row)) {
-                    continue;
-                }
-                $normalized = EntryTypeMetaMapping::normalizeRow($row);
-                if ($normalized !== null) {
-                    $clean[$sectionHandle][$typeHandle] = $normalized;
-                }
-            }
-        }
-        return $clean;
+        return EntryTypeMetaMapping::normalizeMap(Json::decodeAssoc($raw) ?? []);
     }
 
     /**

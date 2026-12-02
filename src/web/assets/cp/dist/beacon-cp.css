@@ -734,8 +734,8 @@ a.beacon-feed__item:hover {
   gap: 10px 14px;
 }
 
-.beacon-entry-type-mapping__grid .beacon-field + .beacon-field {
-  margin-top: 0;
+.beacon-entry-type-mapping__grid > .field {
+  margin: 0;
 }
 
 .beacon-entry-type-mapping__grid .select,

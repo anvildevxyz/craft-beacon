@@ -67,7 +67,7 @@ class MetaResolverService extends Component
 
         $meta = new SeoMeta();
         $effectiveDefaults = $this->resolveEffectiveDefaults($geoDefaults, $entry);
-        $mapped = $this->entryTypeMappedValues($geoDefaults, $entry);
+        $mapped = $this->entryTypeMappedValues($geoDefaults, $entry, $this->entryOverriddenKeys($entryFieldValue));
         $meta->sourceMap = [
             'title' => (isset($effectiveDefaults['titleTemplate']) && $effectiveDefaults['titleTemplate'] !== ($geoDefaults['titleTemplate'] ?? null)) ? 'section' : 'global',
             'description' => (isset($effectiveDefaults['descriptionTemplate']) && $effectiveDefaults['descriptionTemplate'] !== ($geoDefaults['descriptionTemplate'] ?? null)) ? 'section' : 'global',
@@ -133,7 +133,7 @@ class MetaResolverService extends Component
         }
 
         $effectiveUrl = $meta->canonical ?? $this->normalizePublicUrl($entryUrl);
-        $socialImage = $this->resolveSocialImage($entryFieldValue, $effectiveDefaults, $mapped['imageAssetId']);
+        $socialImage = $this->resolveSocialImage($entryFieldValue, $effectiveDefaults, $mapped['image']);
 
         $defaultOgType = $mapped['ogType']
             ?? ($this->bundleSchemaIncludesArticle($bundleSchemaTypes) ? 'article' : 'website');
@@ -299,24 +299,47 @@ class MetaResolverService extends Component
     /**
      * The entry-type mapping tier: values read from the fields mapped for the
      * entry's (section, entry type) pair. All null when there is no entry or
-     * no mapping, so sites without a mapping see no change.
+     * no mapping, so sites without a mapping see no change. Values in $skip
+     * are already overridden by the entry, so their fields are not read.
      *
      * Protected so unit tests can supply values without a Craft entry.
      *
      * @param array<string,mixed> $geoDefaults
+     * @param list<'title'|'description'|'image'> $skip
      * @return MappedValues
      */
-    protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry): array
+    protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry, array $skip): array
     {
-        if (!$entry instanceof Entry) {
+        $sectionHandle = $entry?->getSection()?->handle;
+        if ($entry === null || $sectionHandle === null) {
             return EntryTypeMetaMapping::none();
         }
-        $row = EntryTypeMetaMapping::rowFor(
-            $geoDefaults['entryTypeMetaDefaults'] ?? null,
-            $entry->getSection()?->handle,
-            $entry->getType()->handle,
-        );
-        return $row === [] ? EntryTypeMetaMapping::none() : EntryTypeMetaMapping::readValues($entry, $row);
+        $row = $geoDefaults['entryTypeMetaDefaults'][$sectionHandle][$entry->getType()->handle] ?? null;
+        return is_array($row) ? EntryTypeMetaMapping::readValues($entry, $row, $skip) : EntryTypeMetaMapping::none();
+    }
+
+    /**
+     * The values the entry's own SEO field already supplies, so the lower
+     * tiers need not compute them.
+     *
+     * @param array<string,mixed> $entryFieldValue
+     * @return list<'title'|'description'|'image'>
+     */
+    private function entryOverriddenKeys(array $entryFieldValue): array
+    {
+        $keys = [];
+        if (!empty($entryFieldValue['title'])) {
+            $keys[] = 'title';
+        }
+        if (trim((string) ($entryFieldValue['description'] ?? '')) !== '') {
+            $keys[] = 'description';
+        }
+        $direct = $entryFieldValue['ogImage'] ?? ($entryFieldValue['openGraph']['image'] ?? null);
+        $id = $entryFieldValue['ogImageId'] ?? null;
+        if ((is_string($direct) && $direct !== '') || (is_numeric($id) && (int) $id > 0)) {
+            $keys[] = 'image';
+        }
+        return $keys;
     }
 
     /**
@@ -345,27 +368,19 @@ class MetaResolverService extends Component
      * @param array<string,mixed> $geoDefaults
      * @return array{url: string, alt: ?string, width: ?int, height: ?int, includeDimensions: bool}|null
      */
-    private function resolveSocialImage(array $entryFieldValue, array $geoDefaults, ?int $mappedImageId = null): ?array
+    private function resolveSocialImage(array $entryFieldValue, array $geoDefaults, ?Asset $mappedImage): ?array
     {
         $direct = $entryFieldValue['ogImage'] ?? ($entryFieldValue['openGraph']['image'] ?? null);
         if (is_string($direct) && $direct !== '') {
             return ['url' => $direct, 'alt' => null, 'width' => null, 'height' => null, 'includeDimensions' => false];
         }
 
-        // Entry override → entry-type mapped image field → global default.
+        // Entry override → entry-type mapped image → global default.
         $id = $entryFieldValue['ogImageId'] ?? null;
-        if ((!is_numeric($id) || (int) $id <= 0) && $mappedImageId !== null && $mappedImageId > 0) {
-            $id = $mappedImageId;
-        }
         if (!is_numeric($id) || (int) $id <= 0) {
-            $fallbackId = $geoDefaults['defaultSocialImageId'] ?? null;
-            if (!is_numeric($fallbackId) || (int) $fallbackId <= 0) {
-                return null;
-            }
-            $id = $fallbackId;
+            $id = $mappedImage === null ? ($geoDefaults['defaultSocialImageId'] ?? null) : null;
         }
-
-        $asset = Assets::findById((int) $id);
+        $asset = is_numeric($id) && (int) $id > 0 ? Assets::findById((int) $id) : $mappedImage;
         if ($asset === null) {
             return null;
         }
