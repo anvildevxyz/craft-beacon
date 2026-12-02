@@ -1,10 +1,13 @@
 # Changelog — Beacon
 
-## Unreleased
+## 1.7.0 — 2026-12-02
 
 ### Added
 - `craft.beacon.headTags()` returns the same meta `head()` renders as a flat, ordered list of tag descriptors (`{tag, attrs, content}`) instead of an HTML string, for JS head-management libraries (react-helmet, `unhead`, vue-meta, …) that manage the document `<head>` client-side. The same data is queryable via GraphQL as `beacon { headTags { tag attrs { name value } content } }`. ([#63](https://github.com/anvildevxyz/craft-beacon/issues/63))
 - GEO: an opt-in, unauthenticated browser-side AI-agent tools script, served at `/webmcp.js` per site. Exposes read-only tools — search site content (scoped to the sitemap's included sections), fetch a page's structured content (title, description, GEO Markdown), and list public sections — for an AI agent running in a visitor's browser. `navigateTo` is purely client-side with a same-origin check; no tool can write or mutate data. The script registers the four tools with the browser's WebMCP API (`document.modelContext.registerTool()`) when available, and `craft.beacon.head()` adds the `<script>` tag automatically while the feature is on. Off by default; enable per site under **Crawlers → WebMCP**. ([#59](https://github.com/anvildevxyz/craft-beacon/issues/59))
+
+### Upgrade note
+- This release adds a database table. Run `php craft up` after you update, or apply the pending migration from the control panel.
 
 ## 1.6.0 — 2026-11-08
 
