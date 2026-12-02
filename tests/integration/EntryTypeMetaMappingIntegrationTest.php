@@ -180,6 +180,30 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->assertStringContainsString('map-hero', (string) ($meta->openGraph['image'] ?? ''));
     }
 
+    public function testUnusableEntryImageFallsBackToTheMappedImage(): void
+    {
+        $svg = $this->createImageAsset('entry.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
+        $png = $this->createImageAsset();
+        $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['imageField' => 'mapHero']]]);
+
+        $meta = $this->resolveFor($this->createEntry($this->recipeType, 'Lasagne', [
+            'mapHero' => [$png->id],
+            'mapSeo' => ['ogImageId' => $svg->id],
+        ]));
+
+        $this->assertStringContainsString('map-hero', (string) ($meta->openGraph['image'] ?? ''));
+    }
+
+    public function testLongMappedTitleIsShortened(): void
+    {
+        $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['titleField' => 'mapHeadline']]]);
+
+        $meta = $this->resolveFor($this->createEntry($this->recipeType, 'Lasagne', ['mapHeadline' => str_repeat('Slow-cooked ragù ', 20)]));
+
+        $this->assertLessThanOrEqual(EntryTypeMetaMapping::TITLE_MAX_CHARS, mb_strlen($meta->title));
+        $this->assertStringEndsWith('…', $meta->title);
+    }
+
     public function testSvgIsNeverTheSocialImageFromAnySource(): void
     {
         $svg = $this->createImageAsset('default.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');

@@ -50,6 +50,12 @@ final class EntryTypeMetaMapping
     /** Maximum length of a description read from a mapped field. */
     public const DESCRIPTION_MAX_CHARS = 160;
 
+    /**
+     * Maximum length of a title read from a mapped field. The picker also
+     * offers CKEditor and multi-line fields, so a long text is cut.
+     */
+    public const TITLE_MAX_CHARS = 70;
+
     private const FIELD_KEYS = ['titleField', 'descriptionField', 'imageField'];
 
     /**
@@ -180,7 +186,10 @@ final class EntryTypeMetaMapping
         $imageHandle = in_array('image', $skip, true) ? null : ($row['imageField'] ?? null);
 
         if ($titleHandle !== null) {
-            $values['title'] = self::readText($entry, $titleHandle);
+            $text = self::readText($entry, $titleHandle);
+            $values['title'] = $text !== null
+                ? Strings::truncateAtWord($text, self::TITLE_MAX_CHARS, '…', true)
+                : null;
         }
         if ($descriptionHandle !== null) {
             $text = self::readText($entry, $descriptionHandle);

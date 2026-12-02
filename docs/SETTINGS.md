@@ -54,7 +54,7 @@ Each row maps one entry type in one section. The same entry type in another sect
 
 | Key | Allowed values | Effect |
 |---|---|---|
-| `titleField` | Handle of a Plain Text or CKEditor field in the entry type's layout | The field's text replaces the `{title}` token. The title template (section or global) still applies around it. For example, `{title} \| {siteName}` gives `Best Lasagne \| My Site`. |
+| `titleField` | Handle of a Plain Text or CKEditor field in the entry type's layout | The field's text replaces the `{title}` token. The title template (section or global) still applies around it. For example, `{title} \| {siteName}` gives `Best Lasagne \| My Site`. HTML is removed, and the text is shortened to 70 characters at a word boundary. A template without `{title}` ignores the mapped title. |
 | `descriptionField` | Handle of a Plain Text or CKEditor field | The field's text becomes the description, instead of the description template. HTML is removed, and the text is shortened to 160 characters at a word boundary. |
 | `imageField` | Handle of an Assets field | The first image asset in the field becomes the social image, instead of `defaultSocialImageId`. SVG files are skipped, because Open Graph and Twitter cards do not support them. The `socialImageTransform` applies. |
 | `ogType` | `website`, `article`, `profile`, `book` | Default `og:type`, instead of the automatic type (`article` when the entry type's schema bundle has an Article, else `website`). |

@@ -86,7 +86,7 @@ class MetaResolverService extends Component
         if ($explicitTitle) {
             $meta->title = (string) $explicitTitle;
             $meta->sourceMap['title'] = 'entry';
-        } elseif ($mapped['title'] !== null) {
+        } elseif ($mapped['title'] !== null && str_contains($titleTemplate, '{title}')) {
             $meta->title = strtr($titleTemplate, ['{title}' => $mapped['title']] + $tokens);
             $meta->sourceMap['title'] = 'entryType';
         } else {
@@ -331,9 +331,11 @@ class MetaResolverService extends Component
         if (trim((string) ($entryFieldValue['description'] ?? '')) !== '') {
             $keys[] = 'description';
         }
+        // Only a direct image URL always wins. An `ogImageId` asset can still
+        // be unusable (deleted, SVG, no public URL), and then the mapped image
+        // is the next source, so it must be read.
         $direct = $entryFieldValue['ogImage'] ?? ($entryFieldValue['openGraph']['image'] ?? null);
-        $id = $entryFieldValue['ogImageId'] ?? null;
-        if ((is_string($direct) && $direct !== '') || (is_numeric($id) && (int) $id > 0)) {
+        if (is_string($direct) && $direct !== '') {
             $keys[] = 'image';
         }
         return $keys;

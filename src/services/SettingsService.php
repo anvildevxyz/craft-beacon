@@ -340,7 +340,11 @@ class SettingsService extends Component
         $record->identityType = $this->normalizeIdentityType($settings->identityType);
         $record->identityAdvanced = Json::encode($settings->identityAdvanced);
         $record->sectionSeoDefaults = Json::encode($settings->sectionSeoDefaults);
-        $record->entryTypeMetaDefaults = Json::encode($settings->entryTypeMetaDefaults);
+        // The column arrives with m261202_000001; a save that runs before the
+        // migration (console, queue) must not fail on it.
+        if ($record->hasAttribute('entryTypeMetaDefaults')) {
+            $record->entryTypeMetaDefaults = Json::encode($settings->entryTypeMetaDefaults);
+        }
         $record->metaCacheDuration = $this->normalizeMetaCacheDuration($settings->metaCacheDuration);
         $record->staleThresholdDays = $settings->staleThresholdDays;
         $record->botLogRetentionDays = $settings->botLogRetentionDays;

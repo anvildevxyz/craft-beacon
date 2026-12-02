@@ -120,10 +120,6 @@ class FeedService extends Component
     }
 
     /**
-     * A Single section has exactly one entry, so a feed of it has no reader
-     * value; treat it as absent so the controller 404s.
-     */
-    /**
      * @return array<mixed>
      */
     private function entryTypeMetaDefaults(): array
@@ -131,6 +127,10 @@ class FeedService extends Component
         return $this->entryTypeMetaDefaults ??= Plugin::$plugin->settings->get()->entryTypeMetaDefaults;
     }
 
+    /**
+     * A Single section has exactly one entry, so a feed of it has no reader
+     * value; treat it as absent so the controller 404s.
+     */
     public function sectionExists(string $handle): bool
     {
         $section = Craft::$app->getEntries()->getSectionByHandle($handle);

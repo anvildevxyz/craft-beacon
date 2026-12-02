@@ -116,6 +116,15 @@ class MetaResolverEntryTypeTierTest extends TestCase
         $this->assertSame('https://example.test/editor.jpg', ($meta->openGraph['image'] ?? null));
     }
 
+    public function testMappedTitleIsIgnoredWhenTheTemplateHasNoTitleToken(): void
+    {
+        $meta = $this->resolver(['title' => 'Best Lasagne Ever'])
+            ->resolve([], 'Lasagne', 'My Site', ['titleTemplate' => '{siteName} – News'] + self::GEO_DEFAULTS);
+
+        $this->assertSame('My Site – News', $meta->title);
+        $this->assertSame('global', $meta->sourceMap['title']);
+    }
+
     public function testFieldsTheEntryOverridesAreNotRead(): void
     {
         $resolver = new class() extends MetaResolverService {
