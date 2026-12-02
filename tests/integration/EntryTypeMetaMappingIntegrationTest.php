@@ -29,7 +29,6 @@ use craft\models\Volume;
 use craft\test\TestCase;
 use DateTime;
 use ReflectionObject;
-use yii\caching\TagDependency;
 
 /**
  * End-to-end check of the entry-type meta mapping tier (issue #61) with real
@@ -181,6 +180,16 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->assertStringContainsString('map-hero', (string) ($meta->openGraph['image'] ?? ''));
     }
 
+    public function testSvgIsNeverTheSocialImageFromAnySource(): void
+    {
+        $svg = $this->createImageAsset('default.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
+        $this->saveSettings(static fn(Settings $s) => $s->defaultSocialImageId = $svg->id);
+
+        $meta = $this->resolveFor($this->createEntry($this->recipeType, 'Lasagne', ['mapSeo' => ['ogImageId' => $svg->id]]));
+
+        $this->assertNull($meta->openGraph['image'] ?? null);
+    }
+
     public function testMappedImageWithoutAPublicUrlFallsBackToTheDefaultImage(): void
     {
         $private = $this->createImageAsset('private.png', null, false);
@@ -220,10 +229,11 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $mapped = $this->createEntry($this->recipeType, 'Lasagne', ['mapSummary' => '<p>Layers of pasta.</p>']);
         $override = $this->createEntry($this->recipeType, 'Risotto', ['mapSummary' => 'Mapped.', 'mapSeo' => ['description' => 'Editor description.']]);
         $other = $this->createEntry($this->collectionType, 'Pasta dishes', ['mapSummary' => 'Not mapped.']);
+        $map = Plugin::getInstance()->settings->get()->entryTypeMetaDefaults;
 
-        $this->assertSame('Layers of pasta.', SeoFieldReader::descriptionFor($mapped));
-        $this->assertSame('Editor description.', SeoFieldReader::descriptionFor($override));
-        $this->assertNull(SeoFieldReader::descriptionFor($other));
+        $this->assertSame('Layers of pasta.', SeoFieldReader::descriptionFor($mapped, $map));
+        $this->assertSame('Editor description.', SeoFieldReader::descriptionFor($override, $map));
+        $this->assertNull(SeoFieldReader::descriptionFor($other, $map));
         $this->assertNull(SeoFieldReader::readDescriptionFor($mapped), 'the raw SEO field read stays unchanged');
     }
 
@@ -395,7 +405,7 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
      */
     private function clearSettingsCache(): void
     {
-        TagDependency::invalidate(Craft::$app->getCache(), SettingsRecord::CACHE_TAG);
+        SettingsRecord::invalidateCacheTag();
         $settingsService = Plugin::getInstance()->settings;
         $cached = (new ReflectionObject($settingsService))->getProperty('cached');
         $cached->setAccessible(true);

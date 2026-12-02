@@ -420,12 +420,7 @@
             line.classList.toggle('is-visible', shouldShowSourceLine(fieldEl, which));
             var fromEntryType = sourceMap[which] === 'entryType';
             line.querySelectorAll('[data-bp-source-variant]').forEach(function(variant) {
-                var isEntryType = variant.getAttribute('data-bp-source-variant') === 'entryType';
-                if (isEntryType === fromEntryType) {
-                    variant.removeAttribute('hidden');
-                } else {
-                    variant.setAttribute('hidden', '');
-                }
+                variant.hidden = (variant.getAttribute('data-bp-source-variant') === 'entryType') !== fromEntryType;
             });
         });
     }
@@ -550,19 +545,23 @@
             var ns = fieldsNamespace();
             var out = {};
             if (!form || ns === null) return out;
+            var find = function(name, all) {
+                var sel = '[name="' + cssEscape(name) + '"]';
+                return all ? form.querySelectorAll(sel) : form.querySelector(sel);
+            };
             ['titleField', 'descriptionField'].forEach(function(key) {
                 var handle = mappedFields[key];
-                if (!handle) return;
-                var inp = form.querySelector('[name="' + cssEscape(ns + '[' + handle + ']') + '"]');
+                var inp = handle ? find(ns + '[' + handle + ']') : null;
                 if (inp && 'value' in inp) out[handle] = inp.value || '';
             });
             var imageHandle = mappedFields.imageField;
             if (imageHandle) {
                 var base = ns + '[' + imageHandle + ']';
-                var ids = form.querySelectorAll('[name="' + cssEscape(base + '[]') + '"]');
-                if (ids.length || form.querySelector('[name="' + cssEscape(base) + '"]')) {
-                    out[imageHandle] = Array.prototype.map.call(ids, function(inp) { return inp.value || ''; })
-                        .filter(function(v) { return v !== ''; });
+                var ids = find(base + '[]', true);
+                // Craft renders the bare input too, so an empty selection still counts.
+                if (ids.length || find(base)) {
+                    out[imageHandle] = Array.prototype.map.call(ids, function(inp) { return inp.value; })
+                        .filter(Boolean);
                 }
             }
             return out;
@@ -644,16 +643,7 @@
                     body.set('fieldValue[' + k + ']', v == null ? '' : v);
                 }
             });
-            Object.keys(values.mappedFields).forEach(function(handle) {
-                var v = values.mappedFields[handle];
-                if (Array.isArray(v)) {
-                    // An empty list still posts the key, so a cleared image field counts.
-                    if (!v.length) body.set('mappedFields[' + handle + ']', '');
-                    v.forEach(function(id) { body.append('mappedFields[' + handle + '][]', id); });
-                } else {
-                    body.set('mappedFields[' + handle + ']', v);
-                }
-            });
+            body.set('mappedFields', JSON.stringify(values.mappedFields));
             var serialized = body.toString();
             if (serialized === lastPayload) return;
             lastPayload = serialized;

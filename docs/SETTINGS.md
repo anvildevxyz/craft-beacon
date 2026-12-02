@@ -60,7 +60,7 @@ Each row maps one entry type in one section. The same entry type in another sect
 | `ogType` | `website`, `article`, `profile`, `book` | Default `og:type`, instead of the automatic type (`article` when the entry type's schema bundle has an Article, else `website`). |
 | `twitterCard` | `summary`, `summary_large_image` | Default `twitter:card`, instead of the automatic card (`summary_large_image` when there is a social image, else `summary`). |
 
-When a mapped field is empty, or is no longer in the entry type's layout, Beacon uses the next tier. The same applies to a mapped image that has no public URL (for example, in a volume without public URLs): Beacon uses `defaultSocialImageId`. The Control Panel offers only fields of the allowed types, and drops values outside the allowed sets when you save.
+When a mapped field is empty, or is no longer in the entry type's layout, Beacon uses the next tier. The same applies to a mapped image that has no public URL (for example, in a volume without public URLs): Beacon uses `defaultSocialImageId`. Beacon never uses an SVG as the social image, from any source. The Control Panel offers only fields of the allowed types, and drops values outside the allowed sets when you save.
 
 The per-entry Open Graph type and Twitter card overrides in the SEO field still win over `ogType` and `twitterCard`.
 

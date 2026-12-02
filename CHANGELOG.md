@@ -7,7 +7,7 @@
 - Feeds, `llms.txt`, the MCP and WebMCP tools, and the GEO Markdown excerpt fallback use the mapped description field when the SEO field has no description. ([#61](https://github.com/anvildevxyz/craft-beacon/issues/61))
 
 ### Changed
-- When the social image asset has no public URL, Beacon now uses the next image source (entry image → entry type defaults image → default social image), instead of outputting no social image.
+- When the social image asset has no public URL or is an SVG, Beacon now uses the next image source (entry image → entry type defaults image → default social image), instead of outputting no image or an SVG that Open Graph and Twitter cards do not support.
 
 ### Upgrade note
 - This release adds a database column. Run `php craft up` after you update, or apply the pending migration from the control panel.

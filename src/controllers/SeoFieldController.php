@@ -5,6 +5,8 @@ namespace anvildev\beacon\controllers;
 use anvildev\beacon\helpers\Assets;
 use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Http;
+use anvildev\beacon\helpers\Ids;
+use anvildev\beacon\helpers\Json;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\Plugin;
 use Craft;
@@ -115,8 +117,8 @@ class SeoFieldController extends Controller
 
         $entry = $this->findEntryForField($entryId, $siteId);
         $this->requireCanView($entry);
-        $mappedFields = $request->getBodyParam('mappedFields');
-        if (is_array($mappedFields)) {
+        $mappedFields = Json::decodeAssoc($request->getBodyParam('mappedFields'));
+        if ($mappedFields !== null) {
             $this->applyUnsavedMappedFields($entry, $mappedFields);
         }
 
@@ -147,8 +149,7 @@ class SeoFieldController extends Controller
     /**
      * Puts the editor's unsaved values of the entry type defaults' mapped
      * fields on the (unsaved) entry, so the preview follows what the editor
-     * types. Only the fields that the mapping names are changed: text fields
-     * take a string, the image field takes a list of asset ids.
+     * types. Only the fields that the mapping names are changed.
      *
      * @param array<mixed> $posted handle => value
      */
@@ -166,8 +167,7 @@ class SeoFieldController extends Controller
         }
         $imageHandle = $row['imageField'] ?? null;
         if ($imageHandle !== null && array_key_exists($imageHandle, $posted)) {
-            $ids = is_array($posted[$imageHandle]) ? $posted[$imageHandle] : [];
-            $ids = array_values(array_filter(array_map('intval', $ids), static fn(int $id): bool => $id > 0));
+            $ids = is_array($posted[$imageHandle]) ? Ids::positiveInts($posted[$imageHandle]) : [];
             $entry->setFieldValue($imageHandle, array_slice($ids, 0, 50));
         }
     }

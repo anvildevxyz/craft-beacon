@@ -1,0 +1,32 @@
+{#
+ # The line under a blank SEO title or description input that names where
+ # the inherited value comes from. seo-field.js shows the `entryType`
+ # variant when the resolver reports that source, else the `template` one.
+ #
+ # which:      'title' or 'description'
+ # hasSection: whether the section has its own template for this value
+ #}
+{%- set texts = which == 'title' ? {
+    entryType: 'seoField.inheriting.title.entry.type.text'|t('beacon'),
+    section: 'seoField.inheriting.title.template.section.defaults.text'|t('beacon'),
+    global: 'seoField.inheriting.title.template.global.defaults.text'|t('beacon'),
+} : {
+    entryType: 'seoField.inheriting.description.entry.type.text'|t('beacon'),
+    section: 'seoField.inheriting.description.template.section.defaults.text'|t('beacon'),
+    global: 'seoField.inheriting.description.template.global.defaults.text'|t('beacon'),
+} -%}
+<div class="beacon-source-line" data-bp-source-line="{{ which }}">
+    <span data-bp-source-variant="entryType" hidden>
+        <span>{{ texts.entryType }}</span>
+        <a href="{{ cpUrl('beacon/settings/content') }}" target="_blank" rel="noopener">{{ 'seoField.edit.entry.type.defaults.text'|t('beacon') }} ↗</a>
+    </span>
+    <span data-bp-source-variant="template">
+        {% if hasSection %}
+            <span>{{ texts.section }}</span>
+            <a href="{{ cpUrl('beacon/settings/content') }}" target="_blank" rel="noopener">{{ 'seoField.edit.section.defaults.text'|t('beacon') }} ↗</a>
+        {% else %}
+            <span>{{ texts.global }}</span>
+            <a href="{{ cpUrl('beacon/settings/general') }}" target="_blank" rel="noopener">{{ 'seoField.edit.global.defaults.text'|t('beacon') }} ↗</a>
+        {% endif %}
+    </span>
+</div>

@@ -373,31 +373,26 @@ class MetaResolverService extends Component
         }
 
         // Entry override → entry-type mapped image → global default. An asset
-        // that is missing or has no public URL passes to the next tier.
-        $findById = static function(mixed $id): ?Asset {
-            return is_numeric($id) && (int) $id > 0 ? Assets::findById((int) $id) : null;
-        };
-        $candidates = [
-            static fn(): ?Asset => $findById($entryFieldValue['ogImageId'] ?? null),
-            static fn(): ?Asset => $mappedImage,
-            static fn(): ?Asset => $findById($geoDefaults['defaultSocialImageId'] ?? null),
-        ];
-        foreach ($candidates as $candidate) {
-            $asset = $candidate();
-            $image = $asset !== null ? $this->socialImageFromAsset($asset, $geoDefaults) : null;
-            if ($image !== null) {
-                return $image;
-            }
-        }
-        return null;
+        // that is missing, is an SVG, or has no public URL passes to the next.
+        return $this->socialImageFromAsset(self::findAsset($entryFieldValue['ogImageId'] ?? null), $geoDefaults)
+            ?? $this->socialImageFromAsset($mappedImage, $geoDefaults)
+            ?? $this->socialImageFromAsset(self::findAsset($geoDefaults['defaultSocialImageId'] ?? null), $geoDefaults);
+    }
+
+    private static function findAsset(mixed $id): ?Asset
+    {
+        return is_numeric($id) && (int) $id > 0 ? Assets::findById((int) $id) : null;
     }
 
     /**
      * @param array<string,mixed> $geoDefaults
      * @return array{url: string, alt: ?string, width: ?int, height: ?int, includeDimensions: bool}|null
      */
-    private function socialImageFromAsset(Asset $asset, array $geoDefaults): ?array
+    private function socialImageFromAsset(?Asset $asset, array $geoDefaults): ?array
     {
+        if ($asset === null || !EntryTypeMetaMapping::isSocialImage($asset)) {
+            return null;
+        }
         $rawTransform = strtolower(trim((string) ($geoDefaults['socialImageTransform'] ?? 'beaconSocial')));
         // `none` / `original` / `full` all mean "serve the asset URL untransformed".
         $useNamedTransform = !in_array($rawTransform, ['', 'none', 'original', 'full'], true);

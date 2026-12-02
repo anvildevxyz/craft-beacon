@@ -298,6 +298,7 @@ class PublicFilesService extends Component
     private function collectLlmsSections(int $siteId, array $sectionHandles): array
     {
         $result = [];
+        $entryTypeMetaDefaults = Plugin::$plugin->settings->get()->entryTypeMetaDefaults;
         foreach ($sectionHandles as $handle) {
             // Skip Commerce/integration placeholder handles (e.g. __products__) — they
             // cause QueryAbortedException in Craft's ElementQuery.
@@ -320,7 +321,7 @@ class PublicFilesService extends Component
                 $list[] = [
                     'title' => (string) $entry->title,
                     'url' => $url,
-                    'description' => SeoFieldReader::descriptionFor($entry),
+                    'description' => SeoFieldReader::descriptionFor($entry, $entryTypeMetaDefaults),
                 ];
             }
             if ($list !== []) {

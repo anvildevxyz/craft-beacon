@@ -72,6 +72,7 @@ class WebMcpService extends Component
         }
 
         $hits = [];
+        $entryTypeMetaDefaults = Plugin::$plugin->settings->get()->entryTypeMetaDefaults;
         $entries = Entry::find()
             ->section($sectionHandles)
             ->siteId($site->id)
@@ -85,7 +86,7 @@ class WebMcpService extends Component
             if ($url === null) {
                 continue;
             }
-            $hits[] = $this->buildSearchHit((string) $entry->title, $url, SeoFieldReader::descriptionFor($entry));
+            $hits[] = $this->buildSearchHit((string) $entry->title, $url, SeoFieldReader::descriptionFor($entry, $entryTypeMetaDefaults));
             if (count($hits) >= $limit) {
                 break;
             }
@@ -123,7 +124,7 @@ class WebMcpService extends Component
         return $this->buildPageResult(
             SeoFieldReader::headlineFor($element),
             $resolvedUrl,
-            SeoFieldReader::descriptionFor($element),
+            SeoFieldReader::descriptionFor($element, Plugin::$plugin->settings->get()->entryTypeMetaDefaults),
             $markdown,
         );
     }

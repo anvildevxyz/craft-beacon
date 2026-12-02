@@ -52,6 +52,13 @@ final class EntryTypeMetaMapping
 
     private const FIELD_KEYS = ['titleField', 'descriptionField', 'imageField'];
 
+    /**
+     * Upper limit for the raw field value that is converted to text. A long
+     * CKEditor body is cut before its HTML is removed; the result is shortened
+     * to DESCRIPTION_MAX_CHARS anyway.
+     */
+    private const RAW_TEXT_MAX_CHARS = 10000;
+
     private const ENUM_KEYS = ['ogType' => self::OG_TYPES, 'twitterCard' => self::TWITTER_CARDS];
 
     /**
@@ -152,10 +159,7 @@ final class EntryTypeMetaMapping
     public static function descriptionFor(array $map, Entry $entry): ?string
     {
         $row = self::rowFor($map, $entry);
-        if ($row === null || !isset($row['descriptionField'])) {
-            return null;
-        }
-        return self::readValues($entry, ['descriptionField' => $row['descriptionField']])['description'];
+        return $row !== null ? self::readValues($entry, $row, ['title', 'image'])['description'] : null;
     }
 
     /**
@@ -250,10 +254,14 @@ final class EntryTypeMetaMapping
             return null;
         }
         try {
-            return self::toPlainText($entry->getFieldValue($handle));
+            $value = $entry->getFieldValue($handle);
         } catch (Throwable) {
             return null;
         }
+        if ($value instanceof Stringable || is_string($value)) {
+            $value = mb_substr((string) $value, 0, self::RAW_TEXT_MAX_CHARS);
+        }
+        return self::toPlainText($value);
     }
 
     private static function readImage(Entry $entry, string $handle): ?Asset

@@ -4,7 +4,6 @@ namespace anvildev\beacon\helpers;
 
 use anvildev\beacon\fields\SeoFieldInterface;
 use anvildev\beacon\models\AiMarkdownOverride;
-use anvildev\beacon\Plugin;
 use craft\base\ElementInterface;
 use craft\elements\Entry;
 
@@ -105,15 +104,13 @@ final class SeoFieldReader
      * the Markdown excerpt): the SEO field's description, then the entry type
      * defaults' mapped description field. Section and global templates are
      * not applied here.
+     *
+     * @param array<mixed> $entryTypeMetaDefaults the `entryTypeMetaDefaults` setting
      */
-    public static function descriptionFor(ElementInterface $element): ?string
+    public static function descriptionFor(ElementInterface $element, array $entryTypeMetaDefaults): ?string
     {
-        $description = self::readDescriptionFor($element);
-        $plugin = Plugin::$plugin;
-        if ($description !== null || !$element instanceof Entry || $plugin === null) {
-            return $description;
-        }
-        return EntryTypeMetaMapping::descriptionFor($plugin->settings->get()->entryTypeMetaDefaults, $element);
+        return self::readDescriptionFor($element)
+            ?? ($element instanceof Entry ? EntryTypeMetaMapping::descriptionFor($entryTypeMetaDefaults, $element) : null);
     }
 
     public static function readAiMarkdownFor(ElementInterface $element): AiMarkdownOverride
