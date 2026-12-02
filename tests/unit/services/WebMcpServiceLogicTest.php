@@ -128,6 +128,21 @@ class WebMcpServiceLogicTest extends TestCase
         $this->assertStringContainsString('navigateTo:', $js);
     }
 
+    public function testBuildScriptRegistersReadOnlyToolsWithTheWebMcpApi(): void
+    {
+        $service = $this->service();
+        $js = $this->invoke($service, 'buildScript', ['a', 'b', 'c']);
+
+        $this->assertStringContainsString('document.modelContext', $js);
+        $this->assertStringContainsString('modelContext.registerTool(tool)', $js);
+        $this->assertStringContainsString("typeof modelContext.registerTool !== 'function'", $js);
+        foreach (['searchContent', 'getPage', 'listSections', 'navigateTo'] as $name) {
+            $this->assertStringContainsString("name: '{$name}'", $js);
+        }
+        $this->assertSame(4, substr_count($js, 'annotations: readOnly'));
+        $this->assertStringContainsString('readOnlyHint: true', $js);
+    }
+
     public function testBuildScriptNavigateToRejectsCrossOriginBeforeAssigning(): void
     {
         $service = $this->service();

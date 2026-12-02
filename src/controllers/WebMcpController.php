@@ -37,16 +37,17 @@ class WebMcpController extends Controller
      */
     public function actionIndex(): Response
     {
+        // Check the toggle before the render-cache lookup, so a cached body
+        // can never outlive a disabled setting.
+        if (!Plugin::$plugin->siteSettings->getWebMcp(Craft::$app->getSites()->getCurrentSite()->id)->enabled) {
+            throw new NotFoundHttpException();
+        }
+
         return $this->cachedTextResponse(
             RenderCacheType::WebMcp,
             'application/javascript; charset=UTF-8',
             'beacon-webmcp',
-            static function(Site $site): string {
-                if (!Plugin::$plugin->siteSettings->getWebMcp($site->id)->enabled) {
-                    throw new NotFoundHttpException();
-                }
-                return Plugin::$plugin->webMcp->scriptBody($site);
-            },
+            static fn(Site $site): string => Plugin::$plugin->webMcp->scriptBody($site),
         );
     }
 

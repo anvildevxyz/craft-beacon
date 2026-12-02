@@ -110,7 +110,7 @@ Beacon registers these site URLs automatically (overridable in `config/routes.ph
 - **`GET /ads.txt`** — IAB Tech Lab ads.txt format (per-site, served from asset or fallback body)
 - **`GET /beacon/schemamap.json`** — site-level JSON-LD graph listing every public entry as a `WebPage` under a site `Collection`, plus `WebSite` + `Organization` identity nodes (a one-request discovery surface for AI agents)
 - **`GET /geo/export?id=<id>`** (and `GET /<uri>.md`) — per-URL Markdown export, with optional `Accept: text/markdown` negotiation
-- **`GET /webmcp.js`** — opt-in, per-site browser-side AI-agent tools script (off by default). Declares three read-only tools backed by the JSON endpoints below, plus a client-side-only `navigateTo`:
+- **`GET /webmcp.js`** — opt-in, per-site browser-side AI-agent tools script (off by default). Declares three read-only tools backed by the JSON endpoints below, plus a client-side-only `navigateTo`. It registers them with the browser's WebMCP API (`document.modelContext.registerTool()`) when available, and `craft.beacon.head()` adds the `<script>` tag while the feature is on:
   - **`GET /beacon/webmcp/search?q=&limit=`** — searches live, indexable entries in the sitemap's included sections; returns `{results: [{title, url, snippet}]}`
   - **`GET /beacon/webmcp/page?url=`** — resolves a URL to its live entry and returns `{title, url, description, markdown}` (reuses the GEO Markdown export)
   - **`GET /beacon/webmcp/sections`** — lists the sitemap's included sections as `{sections: [{handle, name}]}`

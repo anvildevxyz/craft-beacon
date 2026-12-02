@@ -41,6 +41,18 @@ class WebMcpService extends Component
     }
 
     /**
+     * The absolute `/webmcp.js` URL for a site, or `null` when WebMCP is off
+     * for that site. `craft.beacon.head()` uses it to emit the script tag.
+     */
+    public function scriptUrl(int $siteId): ?string
+    {
+        if (!Plugin::$plugin->siteSettings->getWebMcp($siteId)->enabled) {
+            return null;
+        }
+        return UrlHelper::siteUrl('webmcp.js', null, null, $siteId);
+    }
+
+    /**
      * Searches live, indexable entries in the site's sitemap-included
      * sections and returns the top matches as `{title, url, snippet}` rows —
      * the same section scope {@see sections()} lists.
@@ -184,6 +196,8 @@ class WebMcpService extends Component
      * Pure JS templating for the served script, given its three absolute
      * tool-endpoint URLs. `navigateTo` is implemented purely client-side
      * (same-origin check + `window.location.assign`) — no server round trip.
+     * The tools are exposed on `window.beaconWebMcp` and, when the browser
+     * supports WebMCP, registered with `document.modelContext.registerTool()`.
      */
     private function buildScript(string $searchUrl, string $pageUrl, string $sectionsUrl): string
     {
@@ -205,7 +219,7 @@ class WebMcpService extends Component
             });
           }
 
-          window.beaconWebMcp = {
+          var api = {
             searchContent: function (query, limit) {
               if (typeof query !== 'string' || query === '') {
                 return Promise.reject(new Error('Beacon WebMCP: searchContent(query) requires a non-empty query string.'));
@@ -224,7 +238,12 @@ class WebMcpService extends Component
               return getJson(endpoints.sections);
             },
             navigateTo: function (url) {
-              var target = new URL(url, window.location.href);
+              var target;
+              try {
+                target = new URL(url, window.location.href);
+              } catch (e) {
+                return Promise.reject(new Error('Beacon WebMCP: navigateTo(url) requires a valid URL.'));
+              }
               if (target.origin !== window.location.origin) {
                 return Promise.reject(new Error('Beacon WebMCP: cross-origin navigation is not allowed.'));
               }
@@ -232,6 +251,78 @@ class WebMcpService extends Component
               return Promise.resolve({ navigated: true, url: target.href });
             },
           };
+
+          window.beaconWebMcp = api;
+
+          // Register the same four tools with the browser's WebMCP API
+          // (document.modelContext), so an in-browser agent can discover them.
+          // Older previews exposed the API on navigator instead.
+          var modelContext = document.modelContext || navigator.modelContext;
+          if (!modelContext || typeof modelContext.registerTool !== 'function') {
+            return;
+          }
+
+          var readOnly = { readOnlyHint: true };
+          var tools = [
+            {
+              name: 'searchContent',
+              title: 'Search this site',
+              description: 'Search the public pages of this website. Returns up to `limit` matches as { title, url, snippet }.',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  query: { type: 'string', description: 'The search terms.' },
+                  limit: { type: 'integer', minimum: 1, maximum: 25, description: 'The maximum number of results. Default 10.' },
+                },
+                required: ['query'],
+              },
+              annotations: readOnly,
+              execute: function (input) { return api.searchContent(input.query, input.limit); },
+            },
+            {
+              name: 'getPage',
+              title: 'Get page content',
+              description: 'Get the content of a page on this website as Markdown. Accepts an absolute URL or a path.',
+              inputSchema: {
+                type: 'object',
+                properties: { url: { type: 'string', description: 'An absolute URL or a path on this site.' } },
+                required: ['url'],
+              },
+              annotations: readOnly,
+              execute: function (input) { return api.getPage(input.url); },
+            },
+            {
+              name: 'listSections',
+              title: 'List site sections',
+              description: 'List the public content sections of this website as { handle, name }.',
+              inputSchema: { type: 'object', properties: {} },
+              annotations: readOnly,
+              execute: function () { return api.listSections(); },
+            },
+            {
+              name: 'navigateTo',
+              title: 'Go to a page',
+              description: 'Open another page on this website in the current tab. Only same-origin URLs are allowed.',
+              inputSchema: {
+                type: 'object',
+                properties: { url: { type: 'string', description: 'An absolute URL or a path on this site.' } },
+                required: ['url'],
+              },
+              annotations: readOnly,
+              execute: function (input) { return api.navigateTo(input.url); },
+            },
+          ];
+
+          tools.forEach(function (tool) {
+            try {
+              var registration = modelContext.registerTool(tool);
+              if (registration && typeof registration.catch === 'function') {
+                registration.catch(function () {});
+              }
+            } catch (e) {
+              // A duplicate name or a disabled `tools` permission must not break the page.
+            }
+          });
         })();
         JS;
     }

@@ -159,6 +159,7 @@ class BeaconVariable
         $tTracking = $debugTimings ? hrtime(true) : 0;
 
         $html .= $this->renderBreadcrumbJsonLd();
+        $html .= $this->renderWebMcpScriptTag();
 
         $this->applySeoHeaders($meta, $markdownAlternate, $llmsDescribedByUrl);
         if ($debugTimings) {
@@ -256,6 +257,21 @@ class BeaconVariable
      * `rel="describedby"` target for the current entry's site, or null when
      * llms.txt is disabled for that site (see {@see LlmsDiscovery}).
      */
+    /**
+     * The `<script>` tag for `/webmcp.js`, or an empty string when WebMCP is
+     * off for the current site.
+     */
+    private function renderWebMcpScriptTag(): string
+    {
+        if (Craft::$app === null) {
+            return '';
+        }
+        $url = Plugin::$plugin->webMcp->scriptUrl(Craft::$app->getSites()->getCurrentSite()->id);
+        return $url === null
+            ? ''
+            : sprintf('<script src="%s" defer></script>' . "\n", htmlspecialchars($url, ENT_QUOTES));
+    }
+
     private function resolveLlmsDescribedByUrl(): ?string
     {
         if (Craft::$app === null) {

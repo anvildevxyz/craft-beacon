@@ -16,14 +16,41 @@ There is no other configuration — no rate-limit override, no tool allowlist. S
 
 ## The script
 
-`GET /webmcp.js` serves a small, dependency-free IIFE that defines `window.beaconWebMcp` with four methods:
+### Loading the script
+
+When WebMCP is on for the current site, `{{ craft.beacon.head() }}` adds the tag for you:
+
+```html
+<script src="https://example.com/webmcp.js" defer></script>
+```
+
+If you build the `<head>` yourself (for example with `craft.beacon.headTags()`), add that tag manually. Beacon does not add it to `headTags()` or to the GraphQL `headTags` field: on a headless front end on another origin, the script's same-origin endpoints do not apply.
+
+### Discovery through the WebMCP API
+
+When the browser exposes the [WebMCP](https://github.com/webmachinelearning/webmcp) API, the script registers the four tools with `document.modelContext.registerTool()`. (Older browser previews exposed the API on `navigator.modelContext`; the script uses that as a fallback.) An in-browser agent then discovers the tools without any page-specific code.
+
+Each registered tool has a `name`, `title`, `description`, a JSON Schema `inputSchema`, and `annotations: { readOnlyHint: true }`:
+
+| Tool | `inputSchema` |
+|---|---|
+| `searchContent` | `{ query: string (required), limit?: integer 1–25 }` |
+| `getPage` | `{ url: string (required) }` |
+| `listSections` | `{}` |
+| `navigateTo` | `{ url: string (required) }` |
+
+The API requires a secure context (HTTPS). When the API is not available, or a registration fails (for example, a duplicate tool name or a disabled `tools` permission), the script ignores the failure silently and the page keeps working.
+
+### The `window.beaconWebMcp` object
+
+The script also defines `window.beaconWebMcp` with the same four methods, for agents and scripts that call the page directly:
 
 | Method | Backed by | Notes |
 |---|---|---|
 | `searchContent(query, limit?)` | `GET /beacon/webmcp/search` | `limit` defaults to 10, capped at 25. |
 | `getPage(url)` | `GET /beacon/webmcp/page` | Accepts an absolute URL or a bare path. |
 | `listSections()` | `GET /beacon/webmcp/sections` | No arguments. |
-| `navigateTo(url)` | *(client-side only — no server round trip)* | Rejects same-page-origin violations before calling `window.location.assign()`. |
+| `navigateTo(url)` | *(client-side only — no server round trip)* | Rejects an invalid URL or a URL on another origin before calling `window.location.assign()`. |
 
 All four return Promises. A non-2xx JSON response rejects with `Error('Beacon WebMCP request failed: ' + status)`.
 
@@ -74,7 +101,7 @@ Each JSON endpoint is throttled independently (buckets `webmcp_search`, `webmcp_
 
 ## Caching
 
-`/webmcp.js` itself is render-cached per site (`max-age=300`, tag `beacon-webmcp` + `beacon-site-{N}`) and invalidates when WebMCP settings are saved. The three JSON endpoints are **not** cached — each call runs a live query.
+`/webmcp.js` itself is render-cached per site (`max-age=300`, tag `beacon-webmcp` + `beacon-site-{N}`) and invalidates when WebMCP settings are saved. The `enabled` check runs before the cache lookup, so a disabled site always gets a 404, even when an old cached body still exists. The three JSON endpoints are **not** cached — each call runs a live query.
 
 ## See also
 
