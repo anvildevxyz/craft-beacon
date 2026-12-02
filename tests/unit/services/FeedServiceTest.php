@@ -11,7 +11,7 @@ class FeedServiceTest extends TestCase
 {
     public function testRenderJsonFeedProducesVersionedItems(): void
     {
-        $service = new FeedService();
+        $service = new FeedService(['entryTypeMetaDefaults' => []]);
         $entries = [
             $this->mockEntry('Post A', 'https://example.test/blog/post-a', '2026-05-01T10:00:00+00:00', '2026-05-02T11:00:00+00:00'),
             $this->mockEntry('Post B', 'https://example.test/blog/post-b', '2026-05-03T10:00:00+00:00', '2026-05-04T11:00:00+00:00'),
@@ -33,7 +33,7 @@ class FeedServiceTest extends TestCase
 
     public function testRenderAtomFeedIncludesUpdatedAndEntries(): void
     {
-        $service = new FeedService();
+        $service = new FeedService(['entryTypeMetaDefaults' => []]);
         $entries = [
             $this->mockEntry('Post A', 'https://example.test/blog/post-a', '2026-05-01T10:00:00+00:00', '2026-05-02T11:00:00+00:00'),
             $this->mockEntry('Post B', 'https://example.test/blog/post-b', '2026-05-03T10:00:00+00:00', '2026-05-04T11:00:00+00:00'),

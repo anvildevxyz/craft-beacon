@@ -3,6 +3,7 @@
 namespace anvildev\beacon\services;
 
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Json;
 use anvildev\beacon\helpers\RecordCache;
 use anvildev\beacon\models\Settings;
@@ -10,6 +11,9 @@ use anvildev\beacon\records\SettingsRecord;
 use Craft;
 use yii\base\Component;
 
+/**
+ * @phpstan-import-type MappingMap from EntryTypeMetaMapping
+ */
 class SettingsService extends Component
 {
     private ?Settings $cached = null;
@@ -178,6 +182,7 @@ class SettingsService extends Component
             identityType: $this->normalizeIdentityType($record->identityType ?? null),
             identityAdvanced: $this->decodeIdentityAdvanced($record->identityAdvanced ?? null),
             sectionSeoDefaults: $this->decodeSectionSeoDefaults($record->sectionSeoDefaults),
+            entryTypeMetaDefaults: $this->decodeEntryTypeMetaDefaults($record->entryTypeMetaDefaults ?? null),
             metaCacheDuration: $this->normalizeMetaCacheDuration($record->metaCacheDuration ?? null),
             staleThresholdDays: (int) $record->staleThresholdDays,
             botLogRetentionDays: (int) $record->botLogRetentionDays,
@@ -335,6 +340,11 @@ class SettingsService extends Component
         $record->identityType = $this->normalizeIdentityType($settings->identityType);
         $record->identityAdvanced = Json::encode($settings->identityAdvanced);
         $record->sectionSeoDefaults = Json::encode($settings->sectionSeoDefaults);
+        // The column arrives with m261202_000001; a save that runs before the
+        // migration (console, queue) must not fail on it.
+        if ($record->hasAttribute('entryTypeMetaDefaults')) {
+            $record->entryTypeMetaDefaults = Json::encode($settings->entryTypeMetaDefaults);
+        }
         $record->metaCacheDuration = $this->normalizeMetaCacheDuration($settings->metaCacheDuration);
         $record->staleThresholdDays = $settings->staleThresholdDays;
         $record->botLogRetentionDays = $settings->botLogRetentionDays;
@@ -378,6 +388,19 @@ class SettingsService extends Component
         $record->save(false);
 
         $this->cached = $settings;
+    }
+
+    /**
+     * Decodes the stored entry-type meta mapping. Rows are normalized through
+     * {@see EntryTypeMetaMapping::normalizeMap()}, so stale or hand-edited
+     * values outside the allowed sets are dropped.
+     *
+     * @param array<mixed, mixed>|string|null $raw
+     * @return MappingMap
+     */
+    private function decodeEntryTypeMetaDefaults(array|string|null $raw): array
+    {
+        return EntryTypeMetaMapping::normalizeMap(Json::decodeAssoc($raw) ?? []);
     }
 
     /**

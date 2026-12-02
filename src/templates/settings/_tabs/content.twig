@@ -91,8 +91,59 @@
                             </select>
                         </div>
                     </div>
+                    {{ _self.entryTypeMappings(section, settings.entryTypeMetaDefaults[section.handle] ?? {}, entryTypeMetaPickerOptions[section.handle] ?? {}, entryTypeMetaOgTypes, entryTypeMetaTwitterCards) }}
                 </td>
             </tr>
         {% endfor %}
     </tbody>
 </table>
+
+{#
+ # Entry type defaults (issue #61): per (section, entry type), the fields that
+ # feed the SEO title, description and social image, plus default OG type and
+ # Twitter card. Every select posts a value, so clearing a select clears it.
+ #}
+{% macro entryTypeMappings(section, mappings, pickerOptions, ogTypes, twitterCards) %}
+    {%- import "_includes/forms.twig" as forms -%}
+    {%- set noneOption = [{ label: 'settings.content.entryTypeMapping.none'|t('beacon'), value: '' }] -%}
+    {%- set autoOption = [{ label: 'settings.content.entryTypeMapping.auto'|t('beacon'), value: '' }] -%}
+    {%- set ogOptions = autoOption|merge(ogTypes|map(t => { label: t, value: t })) -%}
+    {%- set twitterOptions = autoOption|merge(twitterCards|map(c => { label: c, value: c })) -%}
+    <div class="beacon-entry-type-mappings">
+        <div class="beacon-field__label">{{ 'settings.content.entryTypeMapping.heading'|t('beacon') }}</div>
+        <p class="light">{{ 'settings.content.entryTypeMapping.instructions'|t('beacon') }}</p>
+        {% for entryType in section.getEntryTypes() %}
+            {%- set row = mappings[entryType.handle] ?? {} -%}
+            {%- set options = pickerOptions[entryType.handle] ?? { text: [], image: [] } -%}
+            {%- set textOptions = noneOption|merge(options.text|map(f => { label: f.name, value: f.handle })) -%}
+            {%- set imageOptions = noneOption|merge(options.image|map(f => { label: f.name, value: f.handle })) -%}
+            {%- set selects = {
+                titleField: textOptions,
+                descriptionField: textOptions,
+                imageField: imageOptions,
+                ogType: ogOptions,
+                twitterCard: twitterOptions,
+            } -%}
+            <fieldset class="beacon-entry-type-mapping" data-entry-type="{{ entryType.handle }}">
+                <legend>
+                    <strong>{{ entryType.name }}</strong>
+                    <span class="light code">{{ entryType.handle }}</span>
+                </legend>
+                <div class="beacon-entry-type-mapping__grid">
+                    {% for key, selectOptions in selects %}
+                        {{ forms.selectField({
+                            label: ('settings.content.entryTypeMapping.' ~ key)|t('beacon'),
+                            id: 'entryTypeMeta-' ~ section.handle ~ '-' ~ entryType.handle ~ '-' ~ key,
+                            name: 'entryTypeMetaDefaults[' ~ section.handle ~ '][' ~ entryType.handle ~ '][' ~ key ~ ']',
+                            options: selectOptions,
+                            value: row[key] ?? '',
+                        }) }}
+                    {% endfor %}
+                </div>
+                {% if options.text is empty and options.image is empty %}
+                    <p class="light">{{ 'settings.content.entryTypeMapping.noFields'|t('beacon') }}</p>
+                {% endif %}
+            </fieldset>
+        {% endfor %}
+    </div>
+{% endmacro %}

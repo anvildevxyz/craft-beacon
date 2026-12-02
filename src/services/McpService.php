@@ -223,7 +223,7 @@ class McpService extends Component
             'entryId' => $entry->id,
             'siteId' => $entry->siteId,
             'title' => SeoFieldReader::headlineFor($entry),
-            'description' => SeoFieldReader::readDescriptionFor($entry),
+            'description' => SeoFieldReader::descriptionFor($entry, Plugin::$plugin->settings->get()->entryTypeMetaDefaults),
             'url' => $entry->getUrl(),
             'noindex' => SeoFieldReader::isNoIndexFor($entry),
             'fieldValue' => $value,

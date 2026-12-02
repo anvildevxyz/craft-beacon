@@ -3,7 +3,10 @@
 namespace anvildev\beacon\controllers;
 
 use anvildev\beacon\helpers\Assets;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Http;
+use anvildev\beacon\helpers\Ids;
+use anvildev\beacon\helpers\Json;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\Plugin;
 use Craft;
@@ -114,6 +117,10 @@ class SeoFieldController extends Controller
 
         $entry = $this->findEntryForField($entryId, $siteId);
         $this->requireCanView($entry);
+        $mappedFields = Json::decodeAssoc($request->getBodyParam('mappedFields'));
+        if ($mappedFields !== null) {
+            $this->applyUnsavedMappedFields($entry, $mappedFields);
+        }
 
         $typeHandle = $entry->getType()->handle ?? '';
         $bundles = $typeHandle !== ''
@@ -137,6 +144,32 @@ class SeoFieldController extends Controller
             'ogImageThumb' => $this->resolveOgImageThumb($fieldValue, $meta),
             'sourceMap' => $meta->sourceMap,
         ]);
+    }
+
+    /**
+     * Puts the editor's unsaved values of the entry type defaults' mapped
+     * fields on the (unsaved) entry, so the preview follows what the editor
+     * types. Only the fields that the mapping names are changed.
+     *
+     * @param array<mixed> $posted handle => value
+     */
+    private function applyUnsavedMappedFields(Entry $entry, array $posted): void
+    {
+        $row = EntryTypeMetaMapping::rowFor(Plugin::$plugin->settings->get()->entryTypeMetaDefaults, $entry);
+        if ($row === null) {
+            return;
+        }
+        foreach (['titleField', 'descriptionField'] as $key) {
+            $handle = $row[$key] ?? null;
+            if ($handle !== null && is_string($posted[$handle] ?? null)) {
+                $entry->setFieldValue($handle, mb_substr($posted[$handle], 0, 20000));
+            }
+        }
+        $imageHandle = $row['imageField'] ?? null;
+        if ($imageHandle !== null && array_key_exists($imageHandle, $posted)) {
+            $ids = is_array($posted[$imageHandle]) ? Ids::positiveInts($posted[$imageHandle]) : [];
+            $entry->setFieldValue($imageHandle, array_slice($ids, 0, 50));
+        }
     }
 
     /**

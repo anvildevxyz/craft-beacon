@@ -4,6 +4,7 @@ namespace anvildev\beacon\services;
 
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\helpers\Xml;
+use anvildev\beacon\Plugin;
 use Craft;
 use craft\elements\Entry;
 use craft\helpers\Json;
@@ -20,6 +21,14 @@ use yii\base\Component;
 class FeedService extends Component
 {
     public const FEED_LIMIT = 50;
+
+    /**
+     * The `entryTypeMetaDefaults` setting, for the mapped-description
+     * fallback of the item summary. Null reads it from the plugin settings.
+     *
+     * @var array<mixed>|null
+     */
+    public ?array $entryTypeMetaDefaults = null;
 
     /**
      * @return list<Entry>
@@ -52,7 +61,7 @@ class FeedService extends Component
                 'title' => (string) $entry->title,
                 'date_published' => $entry->postDate?->format(\DateTimeInterface::ATOM),
                 'date_modified' => $entry->dateUpdated?->format(\DateTimeInterface::ATOM),
-                'summary' => SeoFieldReader::readDescriptionFor($entry),
+                'summary' => SeoFieldReader::descriptionFor($entry, $this->entryTypeMetaDefaults()),
             ], fn($v) => $v !== null && $v !== '');
         }
 
@@ -99,7 +108,7 @@ class FeedService extends Component
                 $xml .= '    <published>' . Xml::escape($entry->postDate->format(\DateTimeInterface::ATOM)) . "</published>\n";
             }
             $xml .= '    <updated>' . Xml::escape($entry->dateUpdated?->format(\DateTimeInterface::ATOM) ?? $updated) . "</updated>\n";
-            $summary = SeoFieldReader::readDescriptionFor($entry);
+            $summary = SeoFieldReader::descriptionFor($entry, $this->entryTypeMetaDefaults());
             if ($summary !== null) {
                 $xml .= '    <summary>' . Xml::escape($summary) . "</summary>\n";
             }
@@ -108,6 +117,14 @@ class FeedService extends Component
 
         $xml .= "</feed>\n";
         return $xml;
+    }
+
+    /**
+     * @return array<mixed>
+     */
+    private function entryTypeMetaDefaults(): array
+    {
+        return $this->entryTypeMetaDefaults ??= Plugin::$plugin->settings->get()->entryTypeMetaDefaults;
     }
 
     /**

@@ -302,6 +302,7 @@ class Install extends Migration
             'identityType' => $this->string(32)->notNull()->defaultValue('Organization'),
             'identityAdvanced' => $this->longText(),
             'sectionSeoDefaults' => $this->longText(),
+            'entryTypeMetaDefaults' => $this->longText(),
             'staleThresholdDays' => $this->smallInteger()->unsigned()->notNull()->defaultValue(90),
             'botLogRetentionDays' => $this->smallInteger()->unsigned()->notNull()->defaultValue(30),
             'metaCacheDuration' => $this->integer(),
