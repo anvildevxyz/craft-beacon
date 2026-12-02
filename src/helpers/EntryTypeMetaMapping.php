@@ -126,6 +126,39 @@ final class EntryTypeMetaMapping
     }
 
     /**
+     * The mapping row for an entry's (section, entry type) pair, or null when
+     * there is none. $map is an already-normalized `entryTypeMetaDefaults`.
+     *
+     * @param array<mixed> $map
+     * @return MappingRow|null
+     */
+    public static function rowFor(array $map, Entry $entry): ?array
+    {
+        $sectionHandle = $entry->getSection()?->handle;
+        if ($sectionHandle === null) {
+            return null;
+        }
+        $row = $map[$sectionHandle][$entry->getType()->handle] ?? null;
+        /** @var MappingRow|null */
+        return is_array($row) ? $row : null;
+    }
+
+    /**
+     * The description read from the entry's mapped description field, or
+     * null when there is no mapping or the field is empty.
+     *
+     * @param array<mixed> $map
+     */
+    public static function descriptionFor(array $map, Entry $entry): ?string
+    {
+        $row = self::rowFor($map, $entry);
+        if ($row === null || !isset($row['descriptionField'])) {
+            return null;
+        }
+        return self::readValues($entry, ['descriptionField' => $row['descriptionField']])['description'];
+    }
+
+    /**
      * Reads the mapped values off an entry. A mapped field that is missing
      * from the entry's layout, has the wrong type, or is empty gives null, so
      * the resolver falls through to the next tier. Keys listed in $skip are
@@ -236,17 +269,30 @@ final class EntryTypeMetaMapping
         }
 
         if ($value instanceof AssetQuery) {
-            $asset = (clone $value)->kind(Asset::KIND_IMAGE)->one();
-            return $asset instanceof Asset ? $asset : null;
+            // eagerly() loads the relation for every entry of the same query
+            // result in one query, so a list of entries is not N+1.
+            $value = (clone $value)
+                ->eagerly('beacon:entryTypeImage:' . $handle)
+                ->kind(Asset::KIND_IMAGE)
+                ->collect();
         }
-        if (is_iterable($value)) {
-            // Eager-loaded relation: an ElementCollection of assets.
-            foreach ($value as $asset) {
-                if ($asset instanceof Asset && $asset->kind === Asset::KIND_IMAGE) {
-                    return $asset;
-                }
+        if (!is_iterable($value)) {
+            return null;
+        }
+        foreach ($value as $asset) {
+            if ($asset instanceof Asset && self::isSocialImage($asset)) {
+                return $asset;
             }
         }
         return null;
+    }
+
+    /**
+     * Whether an asset can be a social image. SVG is an image kind in Craft,
+     * but Open Graph and Twitter cards do not support it.
+     */
+    public static function isSocialImage(Asset $asset): bool
+    {
+        return $asset->kind === Asset::KIND_IMAGE && strtolower((string) $asset->getExtension()) !== 'svg';
     }
 }

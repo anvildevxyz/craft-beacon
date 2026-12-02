@@ -166,7 +166,7 @@ class GeoMarkdownExportService extends Component
         $bodyField = trim($settings->geoMarkdownBodyFieldHandle) ?: 'body';
         $body = $this->resolveBodyText($element, $bodyField) ?? '';
         if ($body === '' && $settings->geoMarkdownExcerptFallbackToDescription) {
-            $body = SeoFieldReader::readDescriptionFor($element) ?? '';
+            $body = SeoFieldReader::descriptionFor($element) ?? '';
         }
         return $body;
     }

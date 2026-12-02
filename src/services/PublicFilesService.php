@@ -320,7 +320,7 @@ class PublicFilesService extends Component
                 $list[] = [
                     'title' => (string) $entry->title,
                     'url' => $url,
-                    'description' => SeoFieldReader::readDescriptionFor($entry),
+                    'description' => SeoFieldReader::descriptionFor($entry),
                 ];
             }
             if ($list !== []) {

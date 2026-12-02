@@ -4,10 +4,12 @@ namespace anvildev\beacon\fields;
 
 use anvildev\beacon\gql\types\SeoFieldValueType;
 use anvildev\beacon\helpers\EntitySchema;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\GeoScoreScope;
 use anvildev\beacon\helpers\RobotsDirectives;
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\models\AiMarkdownOverride;
+use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\schemas\SchemaPropertyRegistry;
 use anvildev\beacon\web\assets\ai\BeaconAiAsset;
@@ -190,9 +192,23 @@ class BeaconSeoField extends Field implements SeoFieldInterface
             'entryId' => $entryForSchema?->id,
             'siteId' => $entryForSchema?->siteId,
             'fallback' => $fallback,
+            'mappedFields' => $this->mappedFieldHandles($entryForSchema, $settings ?? Plugin::$plugin->settings->get()),
             'resolveUrl' => UrlHelper::actionUrl('beacon/seo-field/resolve-fallback'),
             'entitySearchUrl' => UrlHelper::actionUrl('beacon/entities/search'),
         ]);
+    }
+
+    /**
+     * The handles of the entry type defaults' mapped fields for the entry
+     * (titleField, descriptionField, imageField), so the field's live preview
+     * can send their unsaved values.
+     *
+     * @return array<string,string>
+     */
+    private function mappedFieldHandles(?Entry $entry, Settings $settings): array
+    {
+        $row = $entry !== null ? EntryTypeMetaMapping::rowFor($settings->entryTypeMetaDefaults, $entry) : null;
+        return array_intersect_key($row ?? [], array_flip(['titleField', 'descriptionField', 'imageField']));
     }
 
     /**

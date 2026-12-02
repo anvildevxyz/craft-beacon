@@ -85,7 +85,7 @@ class WebMcpService extends Component
             if ($url === null) {
                 continue;
             }
-            $hits[] = $this->buildSearchHit((string) $entry->title, $url, SeoFieldReader::readDescriptionFor($entry));
+            $hits[] = $this->buildSearchHit((string) $entry->title, $url, SeoFieldReader::descriptionFor($entry));
             if (count($hits) >= $limit) {
                 break;
             }
@@ -123,7 +123,7 @@ class WebMcpService extends Component
         return $this->buildPageResult(
             SeoFieldReader::headlineFor($element),
             $resolvedUrl,
-            SeoFieldReader::readDescriptionFor($element),
+            SeoFieldReader::descriptionFor($element),
             $markdown,
         );
     }

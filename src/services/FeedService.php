@@ -52,7 +52,7 @@ class FeedService extends Component
                 'title' => (string) $entry->title,
                 'date_published' => $entry->postDate?->format(\DateTimeInterface::ATOM),
                 'date_modified' => $entry->dateUpdated?->format(\DateTimeInterface::ATOM),
-                'summary' => SeoFieldReader::readDescriptionFor($entry),
+                'summary' => SeoFieldReader::descriptionFor($entry),
             ], fn($v) => $v !== null && $v !== '');
         }
 
@@ -99,7 +99,7 @@ class FeedService extends Component
                 $xml .= '    <published>' . Xml::escape($entry->postDate->format(\DateTimeInterface::ATOM)) . "</published>\n";
             }
             $xml .= '    <updated>' . Xml::escape($entry->dateUpdated?->format(\DateTimeInterface::ATOM) ?? $updated) . "</updated>\n";
-            $summary = SeoFieldReader::readDescriptionFor($entry);
+            $summary = SeoFieldReader::descriptionFor($entry);
             if ($summary !== null) {
                 $xml .= '    <summary>' . Xml::escape($summary) . "</summary>\n";
             }

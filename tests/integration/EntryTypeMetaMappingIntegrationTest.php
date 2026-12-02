@@ -2,10 +2,14 @@
 
 namespace anvildev\beacon\tests\integration;
 
+use anvildev\beacon\controllers\SeoFieldController;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
+use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\fields\BeaconSeoField;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
+use anvildev\beacon\records\SettingsRecord;
 use anvildev\beacon\variables\BeaconVariable;
 use Craft;
 use craft\base\FieldInterface;
@@ -16,6 +20,7 @@ use craft\fieldlayoutelements\entries\EntryTitleField;
 use craft\fields\Assets as AssetsField;
 use craft\fields\PlainText;
 use craft\fs\Local;
+use craft\helpers\FileHelper;
 use craft\models\EntryType;
 use craft\models\FieldLayout;
 use craft\models\Section;
@@ -24,6 +29,7 @@ use craft\models\Volume;
 use craft\test\TestCase;
 use DateTime;
 use ReflectionObject;
+use yii\caching\TagDependency;
 
 /**
  * End-to-end check of the entry-type meta mapping tier (issue #61) with real
@@ -40,10 +46,29 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
     private EntryType $recipeType;
     private EntryType $collectionType;
 
+    /** @var list<string> Temp files and folders to delete after the test. */
+    private array $tempPaths = [];
+
     protected function _before(): void
     {
         parent::_before();
         $this->buildContentModel();
+    }
+
+    protected function _after(): void
+    {
+        foreach (array_reverse($this->tempPaths) as $path) {
+            if (is_dir($path)) {
+                FileHelper::removeDirectory($path);
+            } elseif (is_file($path)) {
+                @unlink($path);
+            }
+        }
+        $this->tempPaths = [];
+        // The DB rollback does not reach the settings caches; a stale
+        // defaultSocialImageId would break the next test's settings save.
+        $this->clearSettingsCache();
+        parent::_after();
     }
 
     public function testMappedFieldsFeedTitleDescriptionImageAndSocialTypes(): void
@@ -145,6 +170,85 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->assertSame([], Plugin::getInstance()->settings->get()->entryTypeMetaDefaults);
     }
 
+    public function testSvgIsSkippedForTheSocialImage(): void
+    {
+        $svg = $this->createImageAsset('logo.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
+        $png = $this->createImageAsset();
+        $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['imageField' => 'mapHero']]]);
+
+        $meta = $this->resolveFor($this->createEntry($this->recipeType, 'Lasagne', ['mapHero' => [$svg->id, $png->id]]));
+
+        $this->assertStringContainsString('map-hero', (string) ($meta->openGraph['image'] ?? ''));
+    }
+
+    public function testMappedImageWithoutAPublicUrlFallsBackToTheDefaultImage(): void
+    {
+        $private = $this->createImageAsset('private.png', null, false);
+        $default = $this->createImageAsset('default-social.png');
+        $this->saveSettings(static function(Settings $s) use ($default): void {
+            $s->entryTypeMetaDefaults = ['mapRecipes' => ['mapRecipe' => ['imageField' => 'mapHero']]];
+            $s->defaultSocialImageId = $default->id;
+        });
+
+        $meta = $this->resolveFor($this->createEntry($this->recipeType, 'Lasagne', ['mapHero' => [$private->id]]));
+
+        $this->assertStringContainsString('default-social', (string) ($meta->openGraph['image'] ?? ''));
+    }
+
+    public function testMappedImageIsEagerLoadedForTheWholeQueryResult(): void
+    {
+        $asset = $this->createImageAsset();
+        $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['imageField' => 'mapHero']]]);
+        $first = $this->createEntry($this->recipeType, 'Lasagne', ['mapHero' => [$asset->id]]);
+        $second = $this->createEntry($this->recipeType, 'Risotto', ['mapHero' => [$asset->id]]);
+
+        $entries = Entry::find()->id([$first->id, $second->id])->orderBy('elements.id')->all();
+        $this->assertCount(2, $entries);
+        $this->assertNull($entries[1]->getEagerLoadedElements('beacon:entryTypeImage:mapHero'));
+
+        $this->resolveFor($entries[0]);
+
+        $loaded = $entries[1]->getEagerLoadedElements('beacon:entryTypeImage:mapHero');
+        $this->assertNotNull($loaded, 'resolving the first entry must load the image for the second one too');
+        $this->assertSame([$asset->id], $loaded->map(static fn(Asset $a): int => (int) $a->id)->all());
+    }
+
+    public function testDescriptionForFallsBackToTheMappedDescription(): void
+    {
+        $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['descriptionField' => 'mapSummary']]]);
+
+        $mapped = $this->createEntry($this->recipeType, 'Lasagne', ['mapSummary' => '<p>Layers of pasta.</p>']);
+        $override = $this->createEntry($this->recipeType, 'Risotto', ['mapSummary' => 'Mapped.', 'mapSeo' => ['description' => 'Editor description.']]);
+        $other = $this->createEntry($this->collectionType, 'Pasta dishes', ['mapSummary' => 'Not mapped.']);
+
+        $this->assertSame('Layers of pasta.', SeoFieldReader::descriptionFor($mapped));
+        $this->assertSame('Editor description.', SeoFieldReader::descriptionFor($override));
+        $this->assertNull(SeoFieldReader::descriptionFor($other));
+        $this->assertNull(SeoFieldReader::readDescriptionFor($mapped), 'the raw SEO field read stays unchanged');
+    }
+
+    public function testPreviewUsesTheUnsavedValuesOfTheMappedFieldsOnly(): void
+    {
+        $asset = $this->createImageAsset();
+        $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['titleField' => 'mapHeadline', 'imageField' => 'mapHero']]]);
+        $entry = $this->createEntry($this->recipeType, 'Lasagne', ['mapHeadline' => 'Saved headline', 'mapSummary' => 'Saved summary.']);
+
+        $controller = new SeoFieldController('seo-field', Plugin::getInstance());
+        $apply = (new ReflectionObject($controller))->getMethod('applyUnsavedMappedFields');
+        $apply->setAccessible(true);
+        $apply->invoke($controller, $entry, [
+            'mapHeadline' => 'Unsaved headline',
+            'mapSummary' => 'Not mapped, so not applied.',
+            'mapHero' => [(string) $asset->id, 'junk'],
+        ]);
+
+        $this->assertSame('Unsaved headline', $entry->getFieldValue('mapHeadline'));
+        $this->assertSame('Saved summary.', $entry->getFieldValue('mapSummary'));
+        $values = EntryTypeMetaMapping::readValues($entry, ['titleField' => 'mapHeadline', 'imageField' => 'mapHero']);
+        $this->assertSame('Unsaved headline', $values['title']);
+        $this->assertSame($asset->id, $values['image']?->id);
+    }
+
     // =========================================================================
     // Helpers
     // =========================================================================
@@ -229,23 +333,25 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         return $entry;
     }
 
-    private function createImageAsset(): Asset
+    private function createImageAsset(string $filename = 'map-hero.png', ?string $contents = null, bool $hasUrls = true): Asset
     {
         $dir = sys_get_temp_dir() . '/beacon-map-' . uniqid();
         mkdir($dir, 0777, true);
+        $this->tempPaths[] = $dir;
 
-        $fs = new Local(['name' => 'Map FS', 'handle' => 'mapFs' . uniqid(), 'hasUrls' => true, 'url' => 'https://assets.example.test/', 'path' => $dir]);
+        $fs = new Local(['name' => 'Map FS ' . uniqid(), 'handle' => 'mapFs' . uniqid(), 'hasUrls' => $hasUrls, 'url' => $hasUrls ? 'https://assets.example.test/' : null, 'path' => $dir]);
         $this->assertTrue(Craft::$app->getFs()->saveFilesystem($fs), 'save fs: ' . json_encode($fs->getErrors()));
 
-        $volume = new Volume(['name' => 'Map Volume', 'handle' => 'mapVolume' . uniqid(), 'fsHandle' => $fs->handle]);
+        $volume = new Volume(['name' => 'Map Volume ' . uniqid(), 'handle' => 'mapVolume' . uniqid(), 'fsHandle' => $fs->handle]);
         $this->assertTrue(Craft::$app->getVolumes()->saveVolume($volume), 'save volume: ' . json_encode($volume->getErrors()));
 
-        $tmp = $dir . '-upload.png';
-        file_put_contents($tmp, base64_decode(self::PNG));
+        $tmp = $dir . '-upload-' . $filename;
+        $this->tempPaths[] = $tmp;
+        file_put_contents($tmp, $contents ?? base64_decode(self::PNG));
 
         $asset = new Asset();
         $asset->tempFilePath = $tmp;
-        $asset->setFilename('map-hero.png');
+        $asset->setFilename($filename);
         $asset->newFolderId = Craft::$app->getAssets()->getRootFolderByVolumeId($volume->id)->id;
         $asset->setVolumeId($volume->id);
         $asset->avoidFilenameConflicts = true;
@@ -280,6 +386,17 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $settings = $settingsService->get();
         $change($settings);
         $settingsService->save($settings);
+        $this->clearSettingsCache();
+    }
+
+    /**
+     * Drops both settings caches: the service's per-request copy and the
+     * cross-request RecordCache entry, which the DB rollback does not reach.
+     */
+    private function clearSettingsCache(): void
+    {
+        TagDependency::invalidate(Craft::$app->getCache(), SettingsRecord::CACHE_TAG);
+        $settingsService = Plugin::getInstance()->settings;
         $cached = (new ReflectionObject($settingsService))->getProperty('cached');
         $cached->setAccessible(true);
         $cached->setValue($settingsService, null);

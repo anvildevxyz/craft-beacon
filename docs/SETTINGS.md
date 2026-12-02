@@ -56,13 +56,19 @@ Each row maps one entry type in one section. The same entry type in another sect
 |---|---|---|
 | `titleField` | Handle of a Plain Text or CKEditor field in the entry type's layout | The field's text replaces the `{title}` token. The title template (section or global) still applies around it. For example, `{title} \| {siteName}` gives `Best Lasagne \| My Site`. |
 | `descriptionField` | Handle of a Plain Text or CKEditor field | The field's text becomes the description, instead of the description template. HTML is removed, and the text is shortened to 160 characters at a word boundary. |
-| `imageField` | Handle of an Assets field | The first image asset in the field becomes the social image, instead of `defaultSocialImageId`. The `socialImageTransform` applies. |
+| `imageField` | Handle of an Assets field | The first image asset in the field becomes the social image, instead of `defaultSocialImageId`. SVG files are skipped, because Open Graph and Twitter cards do not support them. The `socialImageTransform` applies. |
 | `ogType` | `website`, `article`, `profile`, `book` | Default `og:type`, instead of the automatic type (`article` when the entry type's schema bundle has an Article, else `website`). |
 | `twitterCard` | `summary`, `summary_large_image` | Default `twitter:card`, instead of the automatic card (`summary_large_image` when there is a social image, else `summary`). |
 
-When a mapped field is empty, or is no longer in the entry type's layout, Beacon uses the next tier. The Control Panel offers only fields of the allowed types, and drops values outside the allowed sets when you save.
+When a mapped field is empty, or is no longer in the entry type's layout, Beacon uses the next tier. The same applies to a mapped image that has no public URL (for example, in a volume without public URLs): Beacon uses `defaultSocialImageId`. The Control Panel offers only fields of the allowed types, and drops values outside the allowed sets when you save.
 
 The per-entry Open Graph type and Twitter card overrides in the SEO field still win over `ogType` and `twitterCard`.
+
+**Where the mapped description shows.** The meta tags use the full resolution order. Feeds, `llms.txt`, the MCP and WebMCP tools, and the GEO Markdown excerpt fallback use the SEO field's description, then the mapped description field. They do not apply the section or global description templates.
+
+**SEO field preview.** In the entry editor, the SEO field's placeholders and source labels follow the unsaved values of the mapped fields while you type.
+
+**Performance.** When Beacon resolves meta for a list of entries from one query (for example, the `beacon` field on a GraphQL list of entries), it loads the mapped image field for all entries of the list in one query.
 
 > **Meta cache:** when `metaCacheDuration` is set, a change to these settings shows on cached entries only after the cache time ends, or after the entry is saved again. The same applies to section defaults.
 

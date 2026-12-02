@@ -310,12 +310,9 @@ class MetaResolverService extends Component
      */
     protected function entryTypeMappedValues(array $geoDefaults, ?Entry $entry, array $skip): array
     {
-        $sectionHandle = $entry?->getSection()?->handle;
-        if ($entry === null || $sectionHandle === null) {
-            return EntryTypeMetaMapping::none();
-        }
-        $row = $geoDefaults['entryTypeMetaDefaults'][$sectionHandle][$entry->getType()->handle] ?? null;
-        return is_array($row) ? EntryTypeMetaMapping::readValues($entry, $row, $skip) : EntryTypeMetaMapping::none();
+        $map = $geoDefaults['entryTypeMetaDefaults'] ?? [];
+        $row = $entry !== null && is_array($map) ? EntryTypeMetaMapping::rowFor($map, $entry) : null;
+        return $row !== null ? EntryTypeMetaMapping::readValues($entry, $row, $skip) : EntryTypeMetaMapping::none();
     }
 
     /**
@@ -375,16 +372,32 @@ class MetaResolverService extends Component
             return ['url' => $direct, 'alt' => null, 'width' => null, 'height' => null, 'includeDimensions' => false];
         }
 
-        // Entry override → entry-type mapped image → global default.
-        $id = $entryFieldValue['ogImageId'] ?? null;
-        if (!is_numeric($id) || (int) $id <= 0) {
-            $id = $mappedImage === null ? ($geoDefaults['defaultSocialImageId'] ?? null) : null;
+        // Entry override → entry-type mapped image → global default. An asset
+        // that is missing or has no public URL passes to the next tier.
+        $findById = static function(mixed $id): ?Asset {
+            return is_numeric($id) && (int) $id > 0 ? Assets::findById((int) $id) : null;
+        };
+        $candidates = [
+            static fn(): ?Asset => $findById($entryFieldValue['ogImageId'] ?? null),
+            static fn(): ?Asset => $mappedImage,
+            static fn(): ?Asset => $findById($geoDefaults['defaultSocialImageId'] ?? null),
+        ];
+        foreach ($candidates as $candidate) {
+            $asset = $candidate();
+            $image = $asset !== null ? $this->socialImageFromAsset($asset, $geoDefaults) : null;
+            if ($image !== null) {
+                return $image;
+            }
         }
-        $asset = is_numeric($id) && (int) $id > 0 ? Assets::findById((int) $id) : $mappedImage;
-        if ($asset === null) {
-            return null;
-        }
+        return null;
+    }
 
+    /**
+     * @param array<string,mixed> $geoDefaults
+     * @return array{url: string, alt: ?string, width: ?int, height: ?int, includeDimensions: bool}|null
+     */
+    private function socialImageFromAsset(Asset $asset, array $geoDefaults): ?array
+    {
         $rawTransform = strtolower(trim((string) ($geoDefaults['socialImageTransform'] ?? 'beaconSocial')));
         // `none` / `original` / `full` all mean "serve the asset URL untransformed".
         $useNamedTransform = !in_array($rawTransform, ['', 'none', 'original', 'full'], true);

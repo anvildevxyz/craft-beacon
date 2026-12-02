@@ -4,7 +4,9 @@ namespace anvildev\beacon\helpers;
 
 use anvildev\beacon\fields\SeoFieldInterface;
 use anvildev\beacon\models\AiMarkdownOverride;
+use anvildev\beacon\Plugin;
 use craft\base\ElementInterface;
+use craft\elements\Entry;
 
 /**
  * Reads the Beacon SEO field's value off an element without depending on the
@@ -95,6 +97,23 @@ final class SeoFieldReader
         }
         $description = trim($value['description']);
         return $description !== '' ? $description : null;
+    }
+
+    /**
+     * The description that Beacon outputs for an element, for the places that
+     * show a description without the full meta resolve (feeds, llms.txt, MCP,
+     * the Markdown excerpt): the SEO field's description, then the entry type
+     * defaults' mapped description field. Section and global templates are
+     * not applied here.
+     */
+    public static function descriptionFor(ElementInterface $element): ?string
+    {
+        $description = self::readDescriptionFor($element);
+        $plugin = Plugin::$plugin;
+        if ($description !== null || !$element instanceof Entry || $plugin === null) {
+            return $description;
+        }
+        return EntryTypeMetaMapping::descriptionFor($plugin->settings->get()->entryTypeMetaDefaults, $element);
     }
 
     public static function readAiMarkdownFor(ElementInterface $element): AiMarkdownOverride
