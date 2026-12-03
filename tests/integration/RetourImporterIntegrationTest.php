@@ -39,7 +39,7 @@ class RetourImporterIntegrationTest extends TestCase
         $result = Plugin::$plugin->retourImporter->import();
 
         $this->assertSame(2, $result->insertedCount);
-        $this->assertSame([3], array_column($result->errors, 'lineNumber'));
+        $this->assertSame([3], array_column($result->skipped, 'redirectId'));
         $this->assertSame('/dest', $this->resolve('/retour-exact'));
         $this->assertSame('/dest/a/b', $this->resolve('/Retour-Regex/a/b'));
         $this->assertSame(2, $this->importedCount());
@@ -62,7 +62,7 @@ class RetourImporterIntegrationTest extends TestCase
         $result = Plugin::$plugin->retourImporter->import(dryRun: true);
 
         $this->assertSame(1, $result->insertedCount);
-        $this->assertSame(1, $result->skippedCount);
+        $this->assertCount(1, $result->skipped);
         $this->assertSame(0, $this->importedCount());
     }
 

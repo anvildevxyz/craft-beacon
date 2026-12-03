@@ -73,14 +73,14 @@ class RedirectsController extends Controller
         $result = $importer->import($this->dryRun);
 
         $this->stdout(($this->dryRun ? 'Would import: ' : 'Imported: ') . "{$result->insertedCount}\n");
-        $this->stdout("Skipped: {$result->skippedCount}\n");
-        foreach (['Skipped redirects' => $result->errors, 'Warnings' => $result->warnings] as $label => $issues) {
+        $this->stdout('Skipped: ' . count($result->skipped) . "\n");
+        foreach (['Skipped redirects' => $result->skipped, 'Warnings' => $result->warnings] as $label => $issues) {
             if ($issues === []) {
                 continue;
             }
             $this->stdout("\n$label:\n");
             foreach ($issues as $issue) {
-                $this->stdout("  #{$issue['lineNumber']} {$issue['reason']}\n");
+                $this->stdout("  #{$issue['redirectId']} {$issue['reason']}\n");
             }
         }
         return ExitCode::OK;

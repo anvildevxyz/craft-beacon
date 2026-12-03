@@ -7,7 +7,7 @@ use anvildev\beacon\enums\RedirectQueryStringMode;
 use anvildev\beacon\enums\RedirectSource;
 use anvildev\beacon\enums\RedirectStatusCode;
 use anvildev\beacon\enums\RedirectType;
-use anvildev\beacon\models\ImportResult;
+use anvildev\beacon\models\RetourImportResult;
 use anvildev\beacon\Plugin;
 use Craft;
 use craft\db\Query;
@@ -22,7 +22,7 @@ use yii\base\Component;
  * without a trailing slash. Each rule is converted so that it matches the same
  * requests, and a rule that cannot be converted is reported, never guessed.
  *
- * @phpstan-import-type ImportError from \anvildev\beacon\models\ImportResult
+ * @phpstan-import-type RetourIssue from \anvildev\beacon\models\RetourImportResult
  * @phpstan-type SiteLocation array{id:int, host:string, prefix:string}
  * @phpstan-type ConvertedRule array{sourceUri:string, type:RedirectType, queryStringMode:RedirectQueryStringMode, statusCode:int, targets:array<int,string>, warning:?string}
  */
@@ -39,8 +39,7 @@ class RetourImporter extends Component
     }
 
     /**
-     * Imports every Retour redirect inside a single transaction. In the result,
-     * `lineNumber` is the ID of the Retour redirect.
+     * Imports every Retour redirect inside a single transaction.
      *
      * A source that already has a Beacon redirect on the same site is skipped,
      * so the import can run more than once.
@@ -48,22 +47,22 @@ class RetourImporter extends Component
      * @param bool $dryRun Convert and validate only; save nothing.
      * @throws \Throwable if the import transaction cannot be committed.
      */
-    public function import(bool $dryRun = false): ImportResult
+    public function import(bool $dryRun = false): RetourImportResult
     {
         $rows = (new Query())
             ->from(self::TABLE)
             ->orderBy(['priority' => SORT_ASC, 'id' => SORT_ASC])
             ->all();
-        $sites = array_map(self::siteLocation(...), array_values(Craft::$app->getSites()->getAllSites()));
+        $sites = array_map(self::siteLocation(...), Craft::$app->getSites()->getAllSites());
         $settings = $this->retourSettings();
 
-        $errors = [];
+        $skipped = [];
         $warnings = [];
         $rules = [];
         foreach ($rows as $row) {
             $rule = self::convert($row, $sites, $settings['preserveQueryString'], $settings['resolveCraftSites']);
             if (is_string($rule)) {
-                $errors[] = self::issue($row, $rule);
+                $skipped[] = self::issue($row, $rule);
                 continue;
             }
             $rules[] = ['row' => $row, 'rule' => $rule];
@@ -74,48 +73,38 @@ class RetourImporter extends Component
         usort($rules, static fn(array $a, array $b): int => count($a['rule']['targets']) <=> count($b['rule']['targets']));
 
         $inserted = 0;
-        $run = function() use ($rules, $sites, $dryRun, &$inserted, &$errors, &$warnings): void {
-            $redirects = Plugin::$plugin->redirects;
-            $sortOrder = $redirects->nextSortOrder();
-            $claimed = [];
+        $run = function() use ($rules, $sites, $dryRun, &$inserted, &$skipped, &$warnings): void {
+            $sortOrder = Plugin::$plugin->redirects->nextSortOrder();
+            $claimed = $this->claimedSources();
 
             foreach ($rules as ['row' => $row, 'rule' => $rule]) {
-                $key = static fn(int $siteId): string => $siteId . ':' . mb_strtolower($rule['sourceUri']);
-                $freeTargets = array_filter(
+                $sourceKey = mb_strtolower($rule['sourceUri']);
+                $targets = array_filter(
                     $rule['targets'],
-                    static fn(int $siteId): bool => !isset($claimed[$key($siteId)])
-                        && !$redirects->sourceClaimedOnSite($rule['sourceUri'], $siteId),
+                    static fn(int $siteId): bool => !isset($claimed[$siteId][$sourceKey]),
                     ARRAY_FILTER_USE_KEY,
                 );
-                if ($freeTargets === []) {
-                    $errors[] = self::issue($row, 'a Beacon redirect with this source already exists');
+                if ($targets === []) {
+                    $skipped[] = self::issue($row, 'a Beacon redirect with this source already exists');
                     continue;
                 }
 
                 // One all-sites element when every site shares the target, else one element per site.
                 $isAllSites = empty($row['siteId'])
-                    && count($freeTargets) === count($sites)
-                    && count(array_unique($freeTargets)) === 1;
-                $elements = [];
-                foreach ($isAllSites ? array_slice($freeTargets, 0, 1, true) : $freeTargets as $siteId => $target) {
-                    $elements[] = $this->createElement(
-                        $rule,
-                        $siteId,
-                        $target,
-                        $isAllSites ? PropagationMethod::All : PropagationMethod::None,
-                        $sortOrder++,
-                    );
-                }
+                    && count($targets) === count($sites)
+                    && count(array_unique($targets)) === 1;
+                $elements = $this->createElements($rule, $targets, $isAllSites, $sortOrder);
+                $sortOrder += count($elements);
 
                 $reason = $this->saveAll($elements, $dryRun);
                 if ($reason !== null) {
-                    $errors[] = self::issue($row, $reason);
+                    $skipped[] = self::issue($row, $reason);
                     continue;
                 }
 
                 $inserted++;
-                foreach (array_keys($freeTargets) as $siteId) {
-                    $claimed[$key($siteId)] = true;
+                foreach (array_keys($targets) as $siteId) {
+                    $claimed[$siteId][$sourceKey] = true;
                 }
                 if ($rule['warning'] !== null) {
                     $warnings[] = self::issue($row, $rule['warning']);
@@ -125,12 +114,46 @@ class RetourImporter extends Component
 
         $dryRun ? $run() : Craft::$app->getDb()->transaction($run);
 
-        return new ImportResult(
-            insertedCount: $inserted,
-            skippedCount: count($errors),
-            errors: $errors,
-            warnings: $warnings,
-        );
+        return new RetourImportResult($inserted, $skipped, $warnings);
+    }
+
+    /**
+     * Sources of the existing redirects, as `[siteId][lowercase source] => true`.
+     *
+     * @return array<int, array<string, true>>
+     */
+    private function claimedSources(): array
+    {
+        $rows = (new Query())
+            ->select(['es.siteId', 'r.sourceUri'])
+            ->from(['r' => '{{%beacon_redirects}}'])
+            ->innerJoin(['e' => '{{%elements}}'], '[[e.id]] = [[r.id]]')
+            ->innerJoin(['es' => '{{%elements_sites}}'], '[[es.elementId]] = [[r.id]]')
+            ->where(['e.dateDeleted' => null])
+            ->all();
+        $claimed = [];
+        foreach ($rows as $row) {
+            $claimed[(int) $row['siteId']][mb_strtolower((string) $row['sourceUri'])] = true;
+        }
+        return $claimed;
+    }
+
+    /**
+     * @param ConvertedRule $rule
+     * @param non-empty-array<int, string> $targets
+     * @return list<RedirectElement>
+     */
+    private function createElements(array $rule, array $targets, bool $isAllSites, int $sortOrder): array
+    {
+        if ($isAllSites) {
+            $siteId = array_key_first($targets);
+            return [$this->createElement($rule, $siteId, $targets[$siteId], PropagationMethod::All, $sortOrder)];
+        }
+        $elements = [];
+        foreach ($targets as $siteId => $target) {
+            $elements[] = $this->createElement($rule, $siteId, $target, PropagationMethod::None, $sortOrder++);
+        }
+        return $elements;
     }
 
     /**
@@ -181,7 +204,7 @@ class RetourImporter extends Component
      * Converts one Retour row. `targets` maps each site ID to its target URI.
      *
      * @param array<string, mixed> $row
-     * @param list<SiteLocation> $sites
+     * @param array<SiteLocation> $sites
      * @return ConvertedRule|string The converted rule, or the reason why it cannot be imported.
      */
     private static function convert(array $row, array $sites, bool $preserveQueryString, bool $resolveCraftSites): array|string
@@ -211,7 +234,7 @@ class RetourImporter extends Component
         }
 
         if (!empty($row['siteId'])) {
-            $sites = array_values(array_filter($sites, static fn(array $s): bool => $s['id'] === (int) $row['siteId']));
+            $sites = array_filter($sites, static fn(array $s): bool => $s['id'] === (int) $row['siteId']);
             if ($sites === []) {
                 return 'the site of the redirect does not exist';
             }
@@ -223,7 +246,7 @@ class RetourImporter extends Component
                 return 'Beacon cannot match a regex against the full URL';
             }
             [$host, $source] = self::splitUrl($source);
-            $sites = array_values(array_filter($sites, static fn(array $s): bool => $host !== '' && $s['host'] === $host));
+            $sites = array_filter($sites, static fn(array $s): bool => $host !== '' && $s['host'] === $host);
             if ($sites === []) {
                 return 'the domain of the source does not belong to a site of the redirect';
             }
@@ -232,18 +255,12 @@ class RetourImporter extends Component
         $warning = null;
         $anchor = '';
         if ($type === RedirectType::Regex) {
-            $source = str_replace('\/', '/', $source);
-            if (str_starts_with($source, '^')) {
-                $anchor = '^';
-                $source = substr($source, 1);
-            }
+            [$anchor, $source, $coversWholeUrl] = self::parseRegex($source);
             $target = (string) preg_replace('/\\\\(\d{1,2})|\$\{(\d{1,2})\}/', '\$$1$2', $target);
             if (preg_match('/\$0(?!\d)/', $target) === 1) {
                 return 'Beacon does not support $0 in the target';
             }
             // Retour replaces only the matched part of the URL, Beacon the whole URL.
-            $coversWholeUrl = ($anchor !== '' || str_starts_with($source, '/'))
-                && preg_match('/(\$|\.[*+]\)?)$/', $source) === 1;
             if (!$coversWholeUrl) {
                 $warning = 'the regex can match only a part of the URL. Retour keeps the other part, Beacon does not. Check this redirect';
             }
@@ -288,12 +305,25 @@ class RetourImporter extends Component
     }
 
     /**
+     * @return array{0:string, 1:string, 2:bool} The `^` anchor, the rest of the regex, and whether it covers the whole URL.
+     */
+    private static function parseRegex(string $source): array
+    {
+        $source = str_replace('\/', '/', $source);
+        $anchor = str_starts_with($source, '^') ? '^' : '';
+        $source = substr($source, strlen($anchor));
+        $coversWholeUrl = ($anchor !== '' || str_starts_with($source, '/'))
+            && preg_match('/(\$|\.[*+]\)?)$/', $source) === 1;
+        return [$anchor, $source, $coversWholeUrl];
+    }
+
+    /**
      * Removes the base path of a site (`/de`) from the source and keeps only the
      * sites with that base path. Without a match, a full URL belongs only to the
      * sites without a base path; a plain path applies to all of them.
      *
-     * @param list<SiteLocation> $sites
-     * @return array{0:list<SiteLocation>, 1:string}
+     * @param array<SiteLocation> $sites
+     * @return array{0:array<SiteLocation>, 1:string}
      */
     private static function stripSitePrefix(string $source, array $sites, bool $isFullUrl): array
     {
@@ -307,7 +337,7 @@ class RetourImporter extends Component
             return [$sites, $source];
         }
         return [
-            array_values(array_filter($sites, static fn(array $s): bool => $s['prefix'] === $prefix)),
+            array_filter($sites, static fn(array $s): bool => $s['prefix'] === $prefix),
             substr($source, strlen($prefix)),
         ];
     }
@@ -318,14 +348,14 @@ class RetourImporter extends Component
      */
     private static function addSitePrefix(string $target, string $prefix): string
     {
-        return $prefix === '' || !str_starts_with($target, '/') || self::hasPrefix($target, $prefix)
+        return !str_starts_with($target, '/') || self::hasPrefix($target, $prefix)
             ? $target
             : $prefix . $target;
     }
 
     private static function hasPrefix(string $path, string $prefix): bool
     {
-        return $prefix !== '' && preg_match('~^' . preg_quote($prefix, '~') . '(?=[/?]|$)~i', $path) === 1;
+        return preg_match('~^' . preg_quote($prefix, '~') . '(?=[/?]|$)~i', $path) === 1;
     }
 
     /**
@@ -379,10 +409,10 @@ class RetourImporter extends Component
 
     /**
      * @param array<string, mixed> $row
-     * @return ImportError
+     * @return RetourIssue
      */
     private static function issue(array $row, string $reason): array
     {
-        return ['lineNumber' => (int) $row['id'], 'reason' => "{$row['redirectSrcUrlParsed']}: $reason"];
+        return ['redirectId' => (int) $row['id'], 'reason' => "{$row['redirectSrcUrlParsed']}: $reason"];
     }
 }
