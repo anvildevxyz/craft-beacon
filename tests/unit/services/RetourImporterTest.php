@@ -35,7 +35,11 @@ class RetourImporterTest extends TestCase
             'redirectMatchType' => 'exactmatch',
             'redirectDestUrl' => '/new',
             'redirectHttpCode' => 301,
-        ], self::SITES, $preserve, $resolveSites);
+        ], self::SITES, [
+            'preserveQueryString' => $preserve,
+            'alwaysStripQueryString' => false,
+            'resolveCraftSites' => $resolveSites,
+        ]);
     }
 
     /**
@@ -60,7 +64,7 @@ class RetourImporterTest extends TestCase
 
         $this->assertSame($source, $rule['sourceUri']);
         $this->assertSame($targets, $rule['targets']);
-        $this->assertNull($rule['warning']);
+        $this->assertSame([], $rule['warnings']);
     }
 
     /** @return array<string, array{array<string, mixed>, string, array<int, string>}> */
@@ -77,8 +81,12 @@ class RetourImporterTest extends TestCase
             'site prefix selects the site' => [['siteId' => null, 'redirectSrcUrlParsed' => '/de/old'], '/old', [2 => '/de/new']],
             'similar prefix' => [['siteId' => 2, 'redirectSrcUrlParsed' => '/demo'], '/demo', [2 => '/de/new']],
             'full URL' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/old'], '/old', [1 => '/new']],
-            'full URL with prefix' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/de/old'], '/old', [2 => '/de/new']],
-            'regex' => [$regex + ['redirectSrcUrlParsed' => '^\/old\/(.*)$', 'redirectDestUrl' => '/new/\1'], '(?i)^/old/(.*)$', [1 => '/new/$1']],
+            'full URL with prefix' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/de/old'], '/old', [2 => '/new']],
+            'regex' => [$regex + ['redirectSrcUrlParsed' => '^\/old\/(.*)$', 'redirectDestUrl' => '/new/\1'], '(?i)^/old(?:/(.*))?$', [1 => '/new/$1']],
+            'regex with slash before the query' => [$regex + ['redirectSrcUrlParsed' => '^/old/\?id=5$'], '(?i)^/old/?\?id=5$', [1 => '/new']],
+            'regex with relative target' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/old$', 'redirectDestUrl' => 'new'], '(?i)^/old$', [2 => '/de/new']],
+            'target on another site' => [['siteId' => 3, 'redirectDestUrl' => '/de/new'], '/old', [3 => '/de/new']],
+            'loop on one site only' => [['siteId' => null, 'redirectDestUrl' => '/de/old'], '/old', [1 => '/de/old', 3 => '/de/old']],
             'regex with prefix and slash' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/de/old/$'], '(?i)^/old/?$', [2 => '/de/new']],
             'absolute target' => [['siteId' => 2, 'redirectDestUrl' => 'https://other.test/x'], '/old', [2 => 'https://other.test/x']],
         ];
@@ -115,7 +123,21 @@ class RetourImporterTest extends TestCase
     {
         $rule = $this->rule(['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => '^/old-blog']);
 
-        $this->assertNotNull($rule['warning']);
+        $this->assertCount(1, $rule['warnings']);
+    }
+
+    public function testRegexThatCanMatchSitePrefixGetsWarning(): void
+    {
+        $rule = $this->rule(['siteId' => null, 'redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => '^/(de|en)/old$']);
+
+        $this->assertCount(1, $rule['warnings']);
+    }
+
+    public function testRegexWildcardKeepsQueryString(): void
+    {
+        $rule = $this->rule(['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => '^/shop/(.*)$', 'redirectDestUrl' => '/store/$1']);
+
+        $this->assertSame(RedirectQueryStringMode::Preserve, $rule['queryStringMode']);
     }
 
     public function testQueryStringModeFollowsSourceAndSettings(): void

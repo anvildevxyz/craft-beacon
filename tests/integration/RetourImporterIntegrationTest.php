@@ -45,6 +45,22 @@ class RetourImporterIntegrationTest extends TestCase
         $this->assertSame(2, $this->importedCount());
     }
 
+    public function testRegexRulesKeepPriorityAndLetterCase(): void
+    {
+        $regex = ['redirectMatchType' => 'regexmatch'];
+        $this->addRow(1, '^/retour-p/(.*)$', '/general/$1', $this->siteId(), $regex + ['priority' => 9]);
+        $this->addRow(2, '^/retour-p/special$', '/special', null, $regex + ['priority' => 1]);
+        $this->addRow(3, '^/retour-c/(\d+)$', '/digits', null, $regex);
+        $this->addRow(4, '^/retour-c/(\D+)$', '/letters', null, $regex);
+
+        $this->assertSame(4, Plugin::$plugin->retourImporter->import()->insertedCount);
+        $this->assertSame('/special', $this->resolve('/retour-p/special'));
+        $this->assertSame('/general/x?a=1', $this->resolve('/retour-p/x?a=1'));
+        $this->assertSame('/general/', $this->resolve('/retour-p'));
+        $this->assertSame('/digits', $this->resolve('/retour-c/5'));
+        $this->assertSame('/letters', $this->resolve('/retour-c/x'));
+    }
+
     public function testSecondImportAddsNothing(): void
     {
         $this->addRow(1, '/retour-twice', '/dest', null);

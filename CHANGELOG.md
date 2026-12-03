@@ -10,6 +10,9 @@
 ### Changed
 - When the social image asset has no public URL or is an SVG, Beacon now uses the next image source (entry image → entry type defaults image → default social image), instead of outputting no image or an SVG that Open Graph and Twitter cards do not support.
 
+### Fixed
+- A regex redirect with an optional last group no longer sends visitors to a URL with a literal `$1` when that group does not match.
+
 ### Upgrade note
 - This release adds a database column. Run `php craft up` after you update, or apply the pending migration from the control panel.
 

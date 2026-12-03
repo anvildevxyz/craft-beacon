@@ -29,7 +29,8 @@ You can run the import again. It skips a source that already has a Beacon redire
 - **Site paths:** for a site with the base path `/de`, `/de/old` becomes `/old` on that site.
 - **Full URLs:** an exact source such as `https://example.com/old` becomes `/old` on the site with that domain.
 - **Letter case:** regex redirects get the prefix `(?i)`, because Retour ignores letter case.
-- **Settings:** Beacon uses the `preserveQueryString` and `resolveCraftSites` settings of Retour.
+- **Settings:** Beacon uses the `preserveQueryString`, `alwaysStripQueryString`, and `resolveCraftSites` settings of Retour.
+- **Regex priority:** regex redirects keep the priority from Retour.
 
 If the target is different for each site, Beacon creates one redirect for each site.
 
@@ -50,6 +51,8 @@ The import does not include hit counts or the 404 statistics.
 Retour replaces only the part of the URL that matches the regex. Beacon replaces the whole URL. For example, Retour sends `/old-blog/post` to `/blog/post` with the source `^/old-blog` and the target `/blog`. Beacon sends it to `/blog`.
 
 The import shows a warning for these redirects. To get the same result, change the source to `^/old-blog(.*)$` and the target to `/blog$1`.
+
+The import also shows a warning for a regex that can match a site path, such as `^/(de|en)/old$`. Beacon matches the URL without the site path, so use `^/old$` instead.
 
 ## PostgreSQL
 
