@@ -12,6 +12,7 @@ use anvildev\beacon\Plugin;
 use Craft;
 use craft\db\Query;
 use craft\enums\PropagationMethod;
+use craft\helpers\UrlHelper;
 use craft\models\Site;
 use yii\base\Component;
 
@@ -58,72 +59,80 @@ class RetourImporter extends Component
         $settings = $this->retourSettings();
 
         $skipped = [];
-        $warnings = [];
-        $rules = [];
+        $exact = [];
+        $regex = [];
+        // Beacon matches site-specific rules before all-sites rules. A mix of both
+        // would change the regex priority, so one split rule splits all of them.
+        $splitRegex = false;
         foreach ($rows as $row) {
             $rule = self::convert($row, $sites, $settings);
             if (is_string($rule)) {
                 $skipped[] = self::issue($row, $rule);
                 continue;
             }
-            $rules[] = ['row' => $row, 'rule' => $rule];
+            $isShared = empty($row['siteId'])
+                && count($rule['targets']) === count($sites)
+                && count(array_unique($rule['targets'])) === 1;
+            if ($rule['type'] === RedirectType::Regex) {
+                $regex[] = ['row' => $row, 'rule' => $rule, 'isShared' => $isShared];
+                $splitRegex = $splitRegex || !$isShared;
+            } else {
+                $exact[] = ['row' => $row, 'rule' => $rule, 'isShared' => $isShared];
+            }
         }
 
         // Site-specific exact rules go first. Otherwise an all-sites rule with the
         // same source would claim it, and the more specific rule would be skipped.
         // Regex rules can overlap, so they keep their Retour priority.
-        $rank = static fn(array $r): int => $r['rule']['type'] === RedirectType::Regex ? PHP_INT_MAX : count($r['rule']['targets']);
-        usort($rules, static fn(array $a, array $b): int => $rank($a) <=> $rank($b));
+        usort($exact, static fn(array $a, array $b): int => count($a['rule']['targets']) <=> count($b['rule']['targets']));
+        if ($splitRegex) {
+            $regex = array_map(static fn(array $entry): array => ['isShared' => false] + $entry, $regex);
+        }
 
-        $isShared = static fn(array $row, array $targets): bool => empty($row['siteId'])
-            && count($targets) === count($sites)
-            && count(array_unique($targets)) === 1;
-        // Beacon matches site-specific rules before all-sites rules. A mix of both
-        // would change the regex priority, so one split rule splits all of them.
-        $splitRegex = array_filter(
-            $rules,
-            static fn(array $r): bool => $r['rule']['type'] === RedirectType::Regex && !$isShared($r['row'], $r['rule']['targets']),
-        ) !== [];
+        $run = fn(): RetourImportResult => $this->saveRules([...$exact, ...$regex], $skipped, $dryRun);
+        return $dryRun ? $run() : Craft::$app->getDb()->transaction($run);
+    }
 
+    /**
+     * @param list<array{row:array<string, mixed>, rule:ConvertedRule, isShared:bool}> $rules `isShared`: one all-sites redirect is sufficient.
+     * @param list<RetourIssue> $skipped
+     */
+    private function saveRules(array $rules, array $skipped, bool $dryRun): RetourImportResult
+    {
         $inserted = 0;
-        $run = function() use ($rules, $isShared, $splitRegex, $dryRun, &$inserted, &$skipped, &$warnings): void {
-            $sortOrder = Plugin::$plugin->redirects->nextSortOrder();
-            $claimed = $this->claimedSources();
+        $warnings = [];
+        $sortOrder = Plugin::$plugin->redirects->nextSortOrder();
+        $claimed = $this->claimedSources();
 
-            foreach ($rules as ['row' => $row, 'rule' => $rule]) {
-                $sourceKey = self::sourceKey($rule['type']->value, $rule['sourceUri']);
-                $targets = array_filter(
-                    $rule['targets'],
-                    static fn(int $siteId): bool => !isset($claimed[$siteId][$sourceKey]),
-                    ARRAY_FILTER_USE_KEY,
-                );
-                if ($targets === []) {
-                    $skipped[] = self::issue($row, 'a Beacon redirect with this source already exists');
-                    continue;
-                }
-
-                // One all-sites element when every site shares the target, else one element per site.
-                $isAllSites = $isShared($row, $targets) && !($splitRegex && $rule['type'] === RedirectType::Regex);
-                $elements = $this->createElements($rule, $targets, $isAllSites, $sortOrder);
-                $sortOrder += count($elements);
-
-                $reason = $this->saveAll($elements, $dryRun);
-                if ($reason !== null) {
-                    $skipped[] = self::issue($row, $reason);
-                    continue;
-                }
-
-                $inserted++;
-                foreach (array_keys($targets) as $siteId) {
-                    $claimed[$siteId][$sourceKey] = true;
-                }
-                foreach ($rule['warnings'] as $warning) {
-                    $warnings[] = self::issue($row, $warning);
-                }
+        foreach ($rules as ['row' => $row, 'rule' => $rule, 'isShared' => $isShared]) {
+            $sourceKey = self::sourceKey($rule['type']->value, $rule['sourceUri']);
+            $targets = array_filter(
+                $rule['targets'],
+                static fn(int $siteId): bool => !isset($claimed[$siteId][$sourceKey]),
+                ARRAY_FILTER_USE_KEY,
+            );
+            if ($targets === []) {
+                $skipped[] = self::issue($row, 'a Beacon redirect with this source already exists');
+                continue;
             }
-        };
 
-        $dryRun ? $run() : Craft::$app->getDb()->transaction($run);
+            $elements = $this->createElements($rule, $targets, $isShared && $targets === $rule['targets'], $sortOrder);
+            $sortOrder += count($elements);
+
+            $reason = $this->saveAll($elements, $dryRun);
+            if ($reason !== null) {
+                $skipped[] = self::issue($row, $reason);
+                continue;
+            }
+
+            $inserted++;
+            foreach (array_keys($targets) as $siteId) {
+                $claimed[$siteId][$sourceKey] = true;
+            }
+            foreach ($rule['warnings'] as $warning) {
+                $warnings[] = self::issue($row, $warning);
+            }
+        }
 
         return new RetourImportResult($inserted, $skipped, $warnings);
     }
@@ -165,33 +174,24 @@ class RetourImporter extends Component
     private function createElements(array $rule, array $targets, bool $isAllSites, int $sortOrder): array
     {
         if ($isAllSites) {
-            $siteId = array_key_first($targets);
-            return [$this->createElement($rule, $siteId, $targets[$siteId], PropagationMethod::All, $sortOrder)];
+            $targets = array_slice($targets, 0, 1, true);
         }
         $elements = [];
         foreach ($targets as $siteId => $target) {
-            $elements[] = $this->createElement($rule, $siteId, $target, PropagationMethod::None, $sortOrder++);
+            $el = new RedirectElement();
+            $el->siteId = $siteId;
+            $el->propagationMethod = $isAllSites ? PropagationMethod::All : PropagationMethod::None;
+            $el->title = $rule['sourceUri'];
+            $el->sourceUri = $rule['sourceUri'];
+            $el->targetUri = $target;
+            $el->statusCode = $rule['statusCode'];
+            $el->type = $rule['type']->value;
+            $el->queryStringMode = $rule['queryStringMode']->value;
+            $el->source = RedirectSource::RetourImport->value;
+            $el->sortOrder = $sortOrder++;
+            $elements[] = $el;
         }
         return $elements;
-    }
-
-    /**
-     * @param ConvertedRule $rule
-     */
-    private function createElement(array $rule, int $siteId, string $target, PropagationMethod $propagation, int $sortOrder): RedirectElement
-    {
-        $el = new RedirectElement();
-        $el->siteId = $siteId;
-        $el->propagationMethod = $propagation;
-        $el->title = $rule['sourceUri'];
-        $el->sourceUri = $rule['sourceUri'];
-        $el->targetUri = $target;
-        $el->statusCode = $rule['statusCode'];
-        $el->type = $rule['type']->value;
-        $el->queryStringMode = $rule['queryStringMode']->value;
-        $el->source = RedirectSource::RetourImport->value;
-        $el->sortOrder = $sortOrder;
-        return $el;
     }
 
     /**
@@ -273,8 +273,9 @@ class RetourImporter extends Component
             }
         }
 
+        // Beacon request paths have no site path and no trailing slash.
         $warnings = [];
-        $anchor = '';
+        $keepsQuery = $settings['preserveQueryString'];
         if ($type === RedirectType::Regex) {
             [$anchor, $source, $coversWholeUrl] = self::parseRegex($source);
             $target = (string) preg_replace('/\\\\(\d{1,2})|\$\{(\d{1,2})\}/', '\$$1$2', $target);
@@ -285,26 +286,21 @@ class RetourImporter extends Component
             if (!$coversWholeUrl) {
                 $warnings[] = 'the regex can match only a part of the URL. Retour keeps the other part, Beacon does not. Check this redirect';
             }
-        }
-
-        [$sites, $source] = self::stripSitePrefix($source, $sites, $isFullUrl);
-        if ($sites === []) {
-            return 'no site of the redirect serves the source URL';
-        }
-
-        // Beacon request paths have no trailing slash.
-        $keepsQuery = $settings['preserveQueryString'];
-        if ($type === RedirectType::Regex) {
+            [$sites, $source] = self::stripSitePrefix($source, $sites, false);
+            if (self::canMatchSitePrefix($source, $sites)) {
+                $warnings[] = 'the regex can match a site path such as /de. Beacon matches the URL without the site path. Check this redirect';
+            }
             $hasQuery = str_contains($source, '\?');
             // Retour also matches the query string, so a last wildcard group carries it to the target.
             $keepsQuery = $keepsQuery || (!$settings['alwaysStripQueryString']
                 && preg_match('~\(\.[*+]\)\$?$~', $source) === 1
                 && preg_match('~\$\d+$~', $target) === 1);
-            if (self::canMatchSitePrefix($source, $sites)) {
-                $warnings[] = 'the regex can match a site path such as /de. Beacon matches the URL without the site path. Check this redirect';
-            }
             $source = '(?i)' . $anchor . self::makeTrailingSlashOptional($source);
         } else {
+            [$sites, $source] = self::stripSitePrefix($source, $sites, $isFullUrl);
+            if ($sites === []) {
+                return 'no site of the redirect serves the source URL';
+            }
             [$path, $query] = array_pad(explode('?', $source, 2), 2, '');
             $hasQuery = $query !== '';
             $source = '/' . trim($path, '/') . ($hasQuery ? '?' . $query : '');
@@ -417,7 +413,7 @@ class RetourImporter extends Component
      */
     private static function siteTarget(string $target, string $prefix, array $allPrefixes, bool $resolve): string
     {
-        if (preg_match('~^\w(?![\w+.-]*:)~', $target) === 1) {
+        if (preg_match('/^\w/', $target) === 1 && !UrlHelper::isAbsoluteUrl($target)) {
             $target = '/' . $target;
             $resolve = true;
         }
