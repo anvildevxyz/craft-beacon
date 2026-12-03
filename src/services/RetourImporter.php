@@ -21,7 +21,7 @@ use yii\base\Component;
  *
  * Retour matches the full request path; Beacon matches the site-relative path
  * without a trailing slash. Each rule is converted so that it matches the same
- * requests, and a rule that cannot be converted is reported, never guessed.
+ * requests. The importer reports a rule that it cannot convert.
  *
  * @phpstan-import-type RetourIssue from \anvildev\beacon\models\RetourImportResult
  * @phpstan-type SiteLocation array{id:int, host:string, prefix:string}
@@ -159,11 +159,12 @@ class RetourImporter extends Component
     }
 
     /**
-     * Letter case has a meaning in a regex (`\d` and `\D`), but not in a path.
+     * Letter case has a meaning in a regex (`\d` and `\D`), and in a path on
+     * PostgreSQL.
      */
     private static function sourceKey(string $type, string $source): string
     {
-        return $type === RedirectType::Regex->value ? $source : mb_strtolower($source);
+        return $type === RedirectType::Regex->value || !Craft::$app->getDb()->getIsMysql() ? $source : mb_strtolower($source);
     }
 
     /**
@@ -282,6 +283,9 @@ class RetourImporter extends Component
             if (preg_match('/\$0(?!\d)/', $target) === 1) {
                 return 'Beacon does not support $0 in the target';
             }
+            if (self::removesOnlySlash($source, $target)) {
+                return 'the redirect only removes a trailing slash, which Beacon ignores';
+            }
             // Retour replaces only the matched part of the URL, Beacon the whole URL.
             if (!$coversWholeUrl) {
                 $warnings[] = 'the regex can match only a part of the URL. Retour keeps the other part, Beacon does not. Check this redirect';
@@ -290,7 +294,7 @@ class RetourImporter extends Component
             if (self::canMatchSitePrefix($source, $sites)) {
                 $warnings[] = 'the regex can match a site path such as /de. Beacon matches the URL without the site path. Check this redirect';
             }
-            $hasQuery = str_contains($source, '\?');
+            $hasQuery = preg_match('~\\\\\?|\[\?\]|(?<![?<])=~', $source) === 1;
             // Retour also matches the query string, so a last wildcard group carries it to the target.
             $keepsQuery = $keepsQuery || (!$settings['alwaysStripQueryString']
                 && preg_match('~\(\.[*+]\)\$?$~', $source) === 1
@@ -303,6 +307,8 @@ class RetourImporter extends Component
             }
             [$path, $query] = array_pad(explode('?', $source, 2), 2, '');
             $hasQuery = $query !== '';
+            // Retour stores the decoded query string, but browsers send it encoded.
+            $query = preg_replace_callback('~[^\w\-.\~!$\'()*+,;:@/?&=%]+~', static fn(array $m): string => rawurlencode($m[0]), $query);
             $source = '/' . trim($path, '/') . ($hasQuery ? '?' . $query : '');
         }
 
@@ -345,19 +351,30 @@ class RetourImporter extends Component
     }
 
     /**
+     * Whether a regex only removes a trailing slash, such as `/(.*)/$` to `/$1`.
+     */
+    private static function removesOnlySlash(string $source, string $target): bool
+    {
+        $group = 0;
+        $template = preg_replace_callback('~\((?!\?)[^()]*\)~', static function() use (&$group): string {
+            return '$' . ++$group;
+        }, $source);
+        return $template === rtrim($target, '/') . '/$';
+    }
+
+    /**
      * Adapts a regex that expects a slash before its end, before a last wildcard,
      * or before the query string.
      */
     private static function makeTrailingSlashOptional(string $source): string
     {
-        $source = (string) preg_replace('~/\$$~', '/?$', str_replace('/\?', '/?\?', $source));
-        if (preg_match('~^(.*)/(\(\.\*\)|\.\*)\$?$~', $source, $m) !== 1) {
-            return $source;
-        }
-        // An earlier quantifier that can match a slash would take the text of the
-        // last wildcard, so only `\d`, `\w` and classes without a slash may have one.
-        $rest = preg_replace('~(\\\\[dw]|\[(?!\^)[^\]/]*\]|\[\^[^\]]*/[^\]]*\])[*+]~', '', $m[1]);
-        return preg_match('~[*+{]~', (string) $rest) === 1 ? $source : "$m[1](?:/$m[2])?$";
+        // Only after a literal path. After a group or a class, the shorter regex
+        // would match URLs that Retour does not redirect.
+        return (string) preg_replace(
+            ['~/(\\\\\?|\[\?\])~', '~/\$$~', '~^([^*+{(\[|?]+)/(\(\.\*\)|\.\*)\$?$~'],
+            ['/?$1', '/?$', '$1(?:/$2)?$'],
+            $source,
+        );
     }
 
     /**

@@ -23,7 +23,7 @@ Beacon can import the static redirects of the [Retour](https://github.com/nystud
 
 A large import can take some minutes. In a test, 3,000 redirects on three sites took about three minutes.
 
-You can run the import again. It skips a source that already has a Beacon redirect on the same site.
+You can run the import again. It skips a source that already has a Beacon redirect on the same site. New regex redirects from a later import go after the existing ones. Change the order in the control panel if necessary.
 
 ## What Beacon converts
 
@@ -60,9 +60,9 @@ The import also shows a warning for a regex that can match a site path, such as 
 
 ## Tested differences
 
-We compared Retour 5.0.14 and Beacon on Craft 5.12.5. The test install had three sites: one with its own domain, and one with the base path `/de`. We requested 109 URLs with Retour. Then we ran the import, disabled Retour, and requested the same URLs with Beacon.
+We compared Retour 5.0.14 and Beacon on Craft 5.12.5. The test install had three sites: one with its own domain, and one with the base path `/de`. We requested 117 URLs with Retour. Then we ran the import, disabled Retour, and requested the same URLs with Beacon.
 
-With the default settings of Retour, 96 answers were the same. We repeated the test with `preserveQueryString`, with `alwaysStripQueryString`, without `resolveCraftSites`, with full-URL redirects for changed entry URIs, and on PostgreSQL.
+With the default settings of Retour, 104 answers were the same. We repeated the test with `preserveQueryString`, with `alwaysStripQueryString`, without `resolveCraftSites`, with full-URL redirects for changed entry URIs, and on PostgreSQL.
 
 These are all the differences that we found:
 
@@ -71,6 +71,7 @@ These are all the differences that we found:
 | The request or the source has a trailing slash, and the other one does not | 404 | Redirects |
 | The URL ends with a slash, and a wildcard matches the end | Keeps the slash in the target | Removes the slash |
 | The redirect points to itself | Endless redirect | 404 |
+| A regex has a group before the last wildcard, such as `^/a/(\d+)/(.*)$`, and the request is `/a/5/` | Redirects | 404 |
 | The status code is 410 | 410 | 404, not imported |
 | The target has a reference tag or `$0` | Redirects | 404, not imported |
 | The regex matches only a part of the URL | Replaces only that part | Replaces the whole URL, with a warning |

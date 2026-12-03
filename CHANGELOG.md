@@ -12,6 +12,9 @@
 
 ### Fixed
 - A regex redirect with an optional last group no longer sends visitors to a URL with a literal `$1` when that group does not match.
+- A redirect never sends visitors to the URL that they requested. Before, such a redirect was endless.
+- Regex redirects with a named group work. Before, they returned a 404.
+- On servers that send the path in the query string, such as Apache with the standard Craft `.htaccess`, redirects no longer add `?p=…` to the target, and redirects with a query string in the source match.
 
 ### Upgrade note
 - This release adds a database column. Run `php craft up` after you update, or apply the pending migration from the control panel.

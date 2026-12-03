@@ -48,6 +48,27 @@ class RedirectServiceIntegrationTest extends TestCase
         $this->assertNull($this->service()->findRedirect($site, '/disabled'));
     }
 
+    public function testRedirectToItselfIsSkipped(): void
+    {
+        $site = $this->siteId();
+        $this->makeRedirect($site, '/self-exact', '/self-exact/');
+        $this->makeRedirect($site, '^/(self-.*)/?$', '/$1', ['type' => RedirectType::Regex->value]);
+
+        $this->assertNull($this->service()->findRedirect($site, '/self-exact'));
+        $this->assertNull($this->service()->findRedirect($site, '/self-regex'));
+
+        $this->makeRedirect($site, '^/self-(.*)$', '/other/$1', ['type' => RedirectType::Regex->value]);
+        $this->assertSame('/other/new', $this->service()->findRedirect($site, '/self-new')?->resolvedTarget);
+    }
+
+    public function testNamedGroupIsACapture(): void
+    {
+        $site = $this->siteId();
+        $this->makeRedirect($site, '^/named/(?<slug>.*)$', '/b/$1', ['type' => RedirectType::Regex->value]);
+
+        $this->assertSame('/b/x', $this->service()->findRedirect($site, '/named/x')?->resolvedTarget);
+    }
+
     public function testAllSitesRedirectMatchesFromAnySite(): void
     {
         $site = $this->siteId();

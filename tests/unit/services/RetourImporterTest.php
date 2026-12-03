@@ -84,7 +84,7 @@ class RetourImporterTest extends TestCase
             'full URL with prefix' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/de/old'], '/old', [2 => '/new']],
             'regex' => [$regex + ['redirectSrcUrlParsed' => '^\/old\/(.*)$', 'redirectDestUrl' => '/new/\1'], '(?i)^/old(?:/(.*))?$', [1 => '/new/$1']],
             'regex with two wildcards' => [$regex + ['redirectSrcUrlParsed' => '^/two/(.*)/(.*)$', 'redirectDestUrl' => '/n/$2/$1'], '(?i)^/two/(.*)/(.*)$', [1 => '/n/$2/$1']],
-            'regex with a safe group before the wildcard' => [$regex + ['redirectSrcUrlParsed' => '^/i/(\d+)/(.*)$'], '(?i)^/i/(\d+)(?:/(.*))?$', [1 => '/new']],
+            'regex with a group before the wildcard' => [$regex + ['redirectSrcUrlParsed' => '^/i/(\d+)/(.*)$'], '(?i)^/i/(\d+)/(.*)$', [1 => '/new']],
             'regex that starts with a class' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/[0-9]{4}$'], '(?i)^/[0-9]{4}$', [2 => '/de/new']],
             'regex with slash before the query' => [$regex + ['redirectSrcUrlParsed' => '^/old/\?id=5$'], '(?i)^/old/?\?id=5$', [1 => '/new']],
             'regex with relative target' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/old$', 'redirectDestUrl' => 'new'], '(?i)^/old$', [2 => '/de/new']],
@@ -118,6 +118,7 @@ class RetourImporterTest extends TestCase
             'foreign domain' => [['redirectSrcMatch' => 'fullurl', 'redirectSrcUrlParsed' => 'https://foreign.test/old'], 'domain'],
             'full URL regex' => [['redirectSrcMatch' => 'fullurl', 'redirectMatchType' => 'regexmatch'], 'full URL'],
             'reference tag' => [['redirectDestUrl' => '/{entry:1:url}'], 'reference tag'],
+            'slash removal regex' => [['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => '^/(.*)/$', 'redirectDestUrl' => '/$1'], 'trailing slash'],
             'slash loop' => [['redirectDestUrl' => '/old/'], 'itself'],
         ];
     }
@@ -149,6 +150,12 @@ class RetourImporterTest extends TestCase
     {
         $this->assertSame(RedirectQueryStringMode::Ignore, $this->rule([])['queryStringMode']);
         $this->assertSame(RedirectQueryStringMode::Preserve, $this->rule([], preserve: true)['queryStringMode']);
+
+        foreach (['^/old[?]id=5$', '^/old.php.*id=5$', '^/old\\?id$'] as $source) {
+            $rule = $this->rule(['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => $source]);
+            $this->assertSame(RedirectQueryStringMode::Match, $rule['queryStringMode'], $source);
+        }
+        $this->assertSame('/old?q=foo%20b%C3%A4r', $this->rule(['redirectSrcUrlParsed' => '/old?q=foo bär'])['sourceUri']);
 
         $rule = $this->rule(['redirectSrcUrlParsed' => '/old/?id=5'], preserve: true);
         $this->assertSame('/old?id=5', $rule['sourceUri']);

@@ -84,13 +84,19 @@ class RedirectService extends Component
         if ($uriQuery !== '') {
             $exact = $this->lookupExact($siteId, $uriPath . '?' . $uriQuery);
             if ($exact !== null) {
-                return $this->toModel($exact, $siteId, $this->finaliseTarget($exact, '', []));
+                $target = $this->finaliseTarget($exact, '', []);
+                if (!$this->pointsToItself($target, $uri, $siteId)) {
+                    return $this->toModel($exact, $siteId, $target);
+                }
             }
         }
 
         $exact = $this->lookupExact($siteId, $uriPath);
         if ($exact !== null) {
-            return $this->toModel($exact, $siteId, $this->finaliseTarget($exact, $uriQuery, []));
+            $target = $this->finaliseTarget($exact, $uriQuery, []);
+            if (!$this->pointsToItself($target, $uri, $siteId)) {
+                return $this->toModel($exact, $siteId, $target);
+            }
         }
 
         foreach ($this->wildcardRulesForSite($siteId) as $rule) {
@@ -98,11 +104,32 @@ class RedirectService extends Component
                 ?? RedirectQueryStringMode::Ignore;
             $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $uri, $qsMode);
             if ($match !== null) {
-                return $this->toModel($rule, $siteId, $this->finaliseTarget($rule, $match['query'], $match['captures']));
+                $target = $this->finaliseTarget($rule, $match['query'], $match['captures']);
+                if (!$this->pointsToItself($target, $uri, $siteId)) {
+                    return $this->toModel($rule, $siteId, $target);
+                }
             }
         }
 
         return null;
+    }
+
+    /**
+     * Whether a redirect would send the visitor to the URL of the request, which
+     * is an endless redirect. A trailing slash makes no difference, because
+     * request paths have none.
+     */
+    private function pointsToItself(string $target, string $uri, int $siteId): bool
+    {
+        $baseUrl = rtrim((string) Craft::$app->getSites()->getSiteById($siteId)?->getBaseUrl(), '/');
+        if (str_starts_with($target, '/')) {
+            $target = (preg_match('~^https?://[^/]+~i', $baseUrl, $m) === 1 ? $m[0] : '') . $target;
+        }
+        $normalize = function(string $url): string {
+            [$path, $query] = $this->matcher->splitPathQuery((string) preg_replace('~^https?:~i', '', $url));
+            return rtrim($path, '/') . '?' . $query;
+        };
+        return $normalize($target) === $normalize($baseUrl . $uri);
     }
 
     /**

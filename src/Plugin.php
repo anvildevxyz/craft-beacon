@@ -979,7 +979,7 @@ class Plugin extends BasePlugin
 
                 try {
                     $uri = '/' . trim($request->getPathInfo(), '/');
-                    $qs = $request->getQueryString();
+                    $qs = $request->getQueryStringWithoutPath();
                     if ($qs !== '') {
                         $uri .= '?' . $qs;
                     }

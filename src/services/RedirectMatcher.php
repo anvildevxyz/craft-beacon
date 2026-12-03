@@ -113,15 +113,17 @@ class RedirectMatcher extends Component
     }
 
     /**
-     * @param list<string> $matches
+     * @param array<int|string,string> $matches
      * @return array<string,string>
      */
     private function extractCaptures(array $matches): array
     {
-        array_shift($matches); // drops the full-match entry in place; avoids an array_slice copy
         $captures = [];
         foreach ($matches as $i => $val) {
-            $captures['$' . ($i + 1)] = $val;
+            // Skip the full match (0) and the extra string keys of named groups.
+            if (is_int($i) && $i > 0) {
+                $captures['$' . $i] = $val;
+            }
         }
         return $captures;
     }
