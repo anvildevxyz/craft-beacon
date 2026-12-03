@@ -340,6 +340,7 @@ See additional docs:
 - [WebMCP configuration](docs/WEBMCP.md) — the browser-side AI-agent tools script, its tools, and rate limits
 - [GEO content scoring](docs/GEO_CONTENT_SCORING.md) — the 0–100 score, the six pillars, and how to tune them
 - [GEO operational playbook](docs/GEO_OPERATIONAL_PLAYBOOK.md)
+- [Retour import](docs/RETOUR_IMPORT.md) — move redirects from the Retour plugin to Beacon
 - [Redirect CSV import](docs/REDIRECT_IMPORT.md) — CSV format, column reference, validation rules, query-string modes
 - [Redirect 404 precedence](docs/redirect-404-precedence.md)
 - [Beacon extensibility cookbook](docs/EXTENSIBILITY_COOKBOOK.md)
@@ -357,6 +358,7 @@ See additional docs:
 | `beacon/markdown/generate` | Pre-generate the per-URL GEO Markdown exports. |
 | `beacon/markdown/clear` | Clear generated Markdown. |
 | `beacon/redirects/import <csvFile>` | Import redirects from a CSV file. |
+| `beacon/redirects/import-retour` | Import redirects from the Retour plugin (`--dry-run`). See [Retour import](docs/RETOUR_IMPORT.md). |
 | `beacon/redirects/audit` | Report redirect problems (loops, chains). |
 | `beacon/redirects/prune404-log` | Prune the 404 log (`--site`, `--threshold-days`). |
 | `beacon/index-now/generate-key` | Generate a per-site IndexNow key. |

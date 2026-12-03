@@ -66,6 +66,7 @@ use anvildev\beacon\services\RedirectMatcher;
 use anvildev\beacon\services\RedirectService;
 use anvildev\beacon\services\RedirectSuggestionEngine;
 use anvildev\beacon\services\RenderCacheService;
+use anvildev\beacon\services\RetourImporter;
 use anvildev\beacon\services\RobotsService;
 use anvildev\beacon\services\SchemaContextBuilder;
 use anvildev\beacon\services\SchemamapService;
@@ -152,6 +153,7 @@ use yii\base\Event;
  * @property-read RedirectMatcher $redirectMatcher
  * @property-read RedirectService $redirects
  * @property-read RedirectImporter $redirectImporter
+ * @property-read RetourImporter $retourImporter
  * @property-read Redirect404LogService $redirect404Log
  * @property-read RedirectSuggestionEngine $redirectSuggestions
  * @property-read ShortLinkService $shortLinks
@@ -324,6 +326,7 @@ class Plugin extends BasePlugin
             'redirectMatcher' => RedirectMatcher::class,
             'redirects' => fn() => new RedirectService(self::$plugin->redirectMatcher),
             'redirectImporter' => RedirectImporter::class,
+            'retourImporter' => RetourImporter::class,
             'redirect404Log' => fn() => new Redirect404LogService(self::$plugin->botRegistry),
             'redirectSuggestions' => RedirectSuggestionEngine::class,
             'shortLinks' => ShortLinkService::class,
@@ -976,7 +979,7 @@ class Plugin extends BasePlugin
 
                 try {
                     $uri = '/' . trim($request->getPathInfo(), '/');
-                    $qs = $request->getQueryString();
+                    $qs = $request->getQueryStringWithoutPath();
                     if ($qs !== '') {
                         $uri .= '?' . $qs;
                     }

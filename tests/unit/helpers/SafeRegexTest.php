@@ -74,4 +74,10 @@ class SafeRegexTest extends TestCase
         // Missing delimiters → compile failure → null (distinct from "no match").
         $this->assertNull(SafeRegex::match('^(a+', 'aaaa'));
     }
+
+    public function testOptionalLastGroupIsAnEmptyString(): void
+    {
+        $this->assertTrue(SafeRegex::match('#^/old(/.*)?$#', '/old', $matches));
+        $this->assertSame(['/old', ''], $matches);
+    }
 }
