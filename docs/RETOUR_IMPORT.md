@@ -21,6 +21,8 @@ Beacon can import the static redirects of the [Retour](https://github.com/nystud
 
 6. Test some redirects with Retour disabled. Then uninstall Retour.
 
+A large import can take some minutes. In a test, 3,000 redirects on three sites took about three minutes.
+
 You can run the import again. It skips a source that already has a Beacon redirect on the same site.
 
 ## What Beacon converts
@@ -40,6 +42,8 @@ If the target is different for each site, Beacon creates one redirect for each s
 - Redirects with the status code 410
 - Regex redirects that match the full URL
 - Exact redirects with a reference tag in the target
+- Regex redirects with `$0` in the target
+- Redirects of a deleted site
 - Sources on a domain that does not belong to a site
 - Redirects that only add or remove a trailing slash
 - Match types from other plugins
@@ -54,6 +58,24 @@ The import shows a warning for these redirects. To get the same result, change t
 
 The import also shows a warning for a regex that can match a site path, such as `^/(de|en)/old$`. Beacon matches the URL without the site path, so use `^/old$` instead.
 
-## PostgreSQL
+## Tested differences
 
-On PostgreSQL, exact redirects in Beacon are case-sensitive. In Retour, they are not.
+We compared Retour 5.0.14 and Beacon on Craft 5.12.5. The test install had three sites: one with its own domain, and one with the base path `/de`. We requested 109 URLs with Retour. Then we ran the import, disabled Retour, and requested the same URLs with Beacon.
+
+With the default settings of Retour, 96 answers were the same. We repeated the test with `preserveQueryString`, with `alwaysStripQueryString`, without `resolveCraftSites`, with full-URL redirects for changed entry URIs, and on PostgreSQL.
+
+These are all the differences that we found:
+
+| Case | Retour | Beacon |
+|---|---|---|
+| The request or the source has a trailing slash, and the other one does not | 404 | Redirects |
+| The URL ends with a slash, and a wildcard matches the end | Keeps the slash in the target | Removes the slash |
+| The redirect points to itself | Endless redirect | 404 |
+| The status code is 410 | 410 | 404, not imported |
+| The target has a reference tag or `$0` | Redirects | 404, not imported |
+| The regex matches only a part of the URL | Replaces only that part | Replaces the whole URL, with a warning |
+| The regex matches the site path, such as `^/(de\|en)/old$` | Redirects | 404, with a warning |
+| One site and all sites have a redirect with the same source | Can use the redirect for all sites | Uses the redirect for the one site |
+| The target starts with the same letters as a site path, such as `/demo` and `/de` | Does not add the site path | Adds the site path |
+| `preserveQueryString` is on, and the source or the target has a query string | Adds the query string of the request | Uses the target without changes |
+| `alwaysStripQueryString` is on, and the source has a query string | 404 | Redirects |

@@ -300,7 +300,7 @@ class RetourImporter extends Component
             $keepsQuery = $keepsQuery || (!$settings['alwaysStripQueryString']
                 && preg_match('~\(\.[*+]\)\$?$~', $source) === 1
                 && preg_match('~\$\d+$~', $target) === 1);
-            if (array_filter(array_column($sites, 'prefix')) !== [] && preg_match('~^/?[(\[.\\\\]~', $source) === 1) {
+            if (self::canMatchSitePrefix($source, $sites)) {
                 $warnings[] = 'the regex can match a site path such as /de. Beacon matches the URL without the site path. Check this redirect';
             }
             $source = '(?i)' . $anchor . self::makeTrailingSlashOptional($source);
@@ -343,7 +343,7 @@ class RetourImporter extends Component
         $source = str_replace('\/', '/', $source);
         $anchor = str_starts_with($source, '^') ? '^' : '';
         $source = substr($source, strlen($anchor));
-        $coversWholeUrl = ($anchor !== '' || str_starts_with($source, '/'))
+        $coversWholeUrl = ($anchor !== '' || preg_match('/^\(?\.\*/', $source) === 1)
             && preg_match('/(\$|\.[*+]\)?)$/', $source) === 1;
         return [$anchor, $source, $coversWholeUrl];
     }
@@ -354,8 +354,33 @@ class RetourImporter extends Component
      */
     private static function makeTrailingSlashOptional(string $source): string
     {
-        $source = str_replace('/\?', '/?\?', $source);
-        return (string) preg_replace(['~/\$$~', '~/(\(\.\*\)|\.\*)\$?$~'], ['/?$', '(?:/$1)?$'], $source);
+        $source = (string) preg_replace('~/\$$~', '/?$', str_replace('/\?', '/?\?', $source));
+        if (preg_match('~^(.*)/(\(\.\*\)|\.\*)\$?$~', $source, $m) !== 1) {
+            return $source;
+        }
+        // An earlier quantifier that can match a slash would take the text of the
+        // last wildcard, so only `\d`, `\w` and classes without a slash may have one.
+        $rest = preg_replace('~(\\\\[dw]|\[(?!\^)[^\]/]*\]|\[\^[^\]]*/[^\]]*\])[*+]~', '', $m[1]);
+        return preg_match('~[*+{]~', (string) $rest) === 1 ? $source : "$m[1](?:/$m[2])?$";
+    }
+
+    /**
+     * Whether the first path segment of a regex, such as `(de|en)`, matches the
+     * base path of a site.
+     *
+     * @param array<SiteLocation> $sites
+     */
+    private static function canMatchSitePrefix(string $source, array $sites): bool
+    {
+        if (preg_match('~^/?((?:\([^)]*\)|\[[^\]]*\]|[^/(\[])+)~', $source, $m) !== 1) {
+            return false;
+        }
+        foreach ($sites as $site) {
+            if ($site['prefix'] !== '' && @preg_match('`^(?:' . $m[1] . ')$`i', ltrim($site['prefix'], '/')) === 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

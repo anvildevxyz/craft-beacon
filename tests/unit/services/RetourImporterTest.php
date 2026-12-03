@@ -83,6 +83,9 @@ class RetourImporterTest extends TestCase
             'full URL' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/old'], '/old', [1 => '/new']],
             'full URL with prefix' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/de/old'], '/old', [2 => '/new']],
             'regex' => [$regex + ['redirectSrcUrlParsed' => '^\/old\/(.*)$', 'redirectDestUrl' => '/new/\1'], '(?i)^/old(?:/(.*))?$', [1 => '/new/$1']],
+            'regex with two wildcards' => [$regex + ['redirectSrcUrlParsed' => '^/two/(.*)/(.*)$', 'redirectDestUrl' => '/n/$2/$1'], '(?i)^/two/(.*)/(.*)$', [1 => '/n/$2/$1']],
+            'regex with a safe group before the wildcard' => [$regex + ['redirectSrcUrlParsed' => '^/i/(\d+)/(.*)$'], '(?i)^/i/(\d+)(?:/(.*))?$', [1 => '/new']],
+            'regex that starts with a class' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/[0-9]{4}$'], '(?i)^/[0-9]{4}$', [2 => '/de/new']],
             'regex with slash before the query' => [$regex + ['redirectSrcUrlParsed' => '^/old/\?id=5$'], '(?i)^/old/?\?id=5$', [1 => '/new']],
             'regex with relative target' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/old$', 'redirectDestUrl' => 'new'], '(?i)^/old$', [2 => '/de/new']],
             'target on another site' => [['siteId' => 3, 'redirectDestUrl' => '/de/new'], '/old', [3 => '/de/new']],
@@ -121,9 +124,11 @@ class RetourImporterTest extends TestCase
 
     public function testPartialRegexGetsWarning(): void
     {
-        $rule = $this->rule(['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => '^/old-blog']);
+        foreach (['^/old-blog', '/old/(.*)$'] as $source) {
+            $rule = $this->rule(['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => $source]);
 
-        $this->assertCount(1, $rule['warnings']);
+            $this->assertCount(1, $rule['warnings'], $source);
+        }
     }
 
     public function testRegexThatCanMatchSitePrefixGetsWarning(): void
