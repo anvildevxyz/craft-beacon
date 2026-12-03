@@ -14,13 +14,15 @@ class RedirectsController extends Controller
 
     public ?string $site = null;
     public int $thresholdDays = 90;
+    /** @var bool Show the result of the Retour import, but save nothing. */
+    public bool $dryRun = false;
 
     /**
      * @return list<string>
      */
     public function options($actionID): array
     {
-        return ['site', 'thresholdDays'];
+        return $actionID === 'import-retour' ? ['dryRun'] : ['site', 'thresholdDays'];
     }
 
     /**
@@ -50,6 +52,35 @@ class RedirectsController extends Controller
             $this->stdout("Errors:\n");
             foreach ($result->errors as $err) {
                 $this->stdout("  Line {$err['lineNumber']}: {$err['reason']}\n");
+            }
+        }
+        return ExitCode::OK;
+    }
+
+    /**
+     * Import the static redirects of the Retour plugin from its database table.
+     * Retour can be disabled, but not uninstalled. Use `--dry-run` to see the
+     * result first; nothing is saved.
+     */
+    public function actionImportRetour(): int
+    {
+        $importer = Plugin::$plugin->retourImporter;
+        if (!$importer->isAvailable()) {
+            $this->stderr("The Retour redirects table does not exist.\n");
+            return ExitCode::UNAVAILABLE;
+        }
+
+        $result = $importer->import($this->dryRun);
+
+        $this->stdout(($this->dryRun ? 'Would import: ' : 'Imported: ') . "{$result->insertedCount}\n");
+        $this->stdout("Skipped: {$result->skippedCount}\n");
+        foreach (['Skipped redirects' => $result->errors, 'Warnings' => $result->warnings] as $label => $issues) {
+            if ($issues === []) {
+                continue;
+            }
+            $this->stdout("\n$label:\n");
+            foreach ($issues as $issue) {
+                $this->stdout("  #{$issue['lineNumber']} {$issue['reason']}\n");
             }
         }
         return ExitCode::OK;

@@ -1,0 +1,136 @@
+<?php
+
+namespace anvildev\beacon\tests\unit\services;
+
+use anvildev\beacon\enums\RedirectQueryStringMode;
+use anvildev\beacon\enums\RedirectType;
+use anvildev\beacon\services\RetourImporter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+
+/**
+ * Covers the DB-free conversion of a Retour row into a Beacon rule.
+ */
+class RetourImporterTest extends TestCase
+{
+    private const SITES = [
+        ['id' => 1, 'host' => 'example.com', 'prefix' => ''],
+        ['id' => 2, 'host' => 'example.com', 'prefix' => '/de'],
+        ['id' => 3, 'host' => 'example.org', 'prefix' => ''],
+    ];
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>|string
+     */
+    private function convert(array $row, bool $preserve = false, bool $resolveSites = true): array|string
+    {
+        return (new ReflectionMethod(RetourImporter::class, 'convert'))->invoke(null, $row + [
+            'id' => 1,
+            'siteId' => 1,
+            'enabled' => 1,
+            'redirectSrcUrlParsed' => '/old',
+            'redirectSrcMatch' => 'pathonly',
+            'redirectMatchType' => 'exactmatch',
+            'redirectDestUrl' => '/new',
+            'redirectHttpCode' => 301,
+        ], self::SITES, $preserve, $resolveSites);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function rule(array $row, bool $preserve = false, bool $resolveSites = true): array
+    {
+        $rule = $this->convert($row, $preserve, $resolveSites);
+        $this->assertIsArray($rule, is_string($rule) ? $rule : '');
+        return $rule;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<int, string> $targets
+     */
+    #[DataProvider('convertedRules')]
+    public function testConvertsRule(array $row, string $source, array $targets): void
+    {
+        $rule = $this->rule($row);
+
+        $this->assertSame($source, $rule['sourceUri']);
+        $this->assertSame($targets, $rule['targets']);
+        $this->assertNull($rule['warning']);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string, array<int, string>}> */
+    public static function convertedRules(): array
+    {
+        $regex = ['redirectMatchType' => 'regexmatch'];
+        $full = ['redirectSrcMatch' => 'fullurl'];
+        return [
+            'plain' => [[], '/old', [1 => '/new']],
+            'trailing slash' => [['redirectSrcUrlParsed' => '/old/'], '/old', [1 => '/new']],
+            'asterisk stays exact' => [['redirectSrcUrlParsed' => '/a*b'], '/a*b', [1 => '/new']],
+            'all sites' => [['siteId' => null], '/old', [1 => '/new', 2 => '/de/new', 3 => '/new']],
+            'site prefix' => [['siteId' => 2, 'redirectSrcUrlParsed' => '/de/old'], '/old', [2 => '/de/new']],
+            'site prefix selects the site' => [['siteId' => null, 'redirectSrcUrlParsed' => '/de/old'], '/old', [2 => '/de/new']],
+            'similar prefix' => [['siteId' => 2, 'redirectSrcUrlParsed' => '/demo'], '/demo', [2 => '/de/new']],
+            'full URL' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/old'], '/old', [1 => '/new']],
+            'full URL with prefix' => [$full + ['siteId' => null, 'redirectSrcUrlParsed' => 'https://example.com/de/old'], '/old', [2 => '/de/new']],
+            'regex' => [$regex + ['redirectSrcUrlParsed' => '^\/old\/(.*)$', 'redirectDestUrl' => '/new/\1'], '(?i)^/old/(.*)$', [1 => '/new/$1']],
+            'regex with prefix and slash' => [$regex + ['siteId' => 2, 'redirectSrcUrlParsed' => '^/de/old/$'], '(?i)^/old/?$', [2 => '/de/new']],
+            'absolute target' => [['siteId' => 2, 'redirectDestUrl' => 'https://other.test/x'], '/old', [2 => 'https://other.test/x']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    #[DataProvider('rejectedRules')]
+    public function testRejectsRule(array $row, string $reason): void
+    {
+        $result = $this->convert($row);
+
+        $this->assertIsString($result);
+        $this->assertStringContainsString($reason, $result);
+    }
+
+    /** @return array<string, array{array<string, mixed>, string}> */
+    public static function rejectedRules(): array
+    {
+        return [
+            'disabled' => [['enabled' => 0], 'disabled'],
+            'gone' => [['redirectHttpCode' => 410], '410'],
+            'custom match type' => [['redirectMatchType' => 'other'], 'match type'],
+            'deleted site' => [['siteId' => 99], 'does not exist'],
+            'foreign domain' => [['redirectSrcMatch' => 'fullurl', 'redirectSrcUrlParsed' => 'https://foreign.test/old'], 'domain'],
+            'full URL regex' => [['redirectSrcMatch' => 'fullurl', 'redirectMatchType' => 'regexmatch'], 'full URL'],
+            'reference tag' => [['redirectDestUrl' => '/{entry:1:url}'], 'reference tag'],
+            'slash loop' => [['redirectDestUrl' => '/old/'], 'itself'],
+        ];
+    }
+
+    public function testPartialRegexGetsWarning(): void
+    {
+        $rule = $this->rule(['redirectMatchType' => 'regexmatch', 'redirectSrcUrlParsed' => '^/old-blog']);
+
+        $this->assertNotNull($rule['warning']);
+    }
+
+    public function testQueryStringModeFollowsSourceAndSettings(): void
+    {
+        $this->assertSame(RedirectQueryStringMode::Ignore, $this->rule([])['queryStringMode']);
+        $this->assertSame(RedirectQueryStringMode::Preserve, $this->rule([], preserve: true)['queryStringMode']);
+
+        $rule = $this->rule(['redirectSrcUrlParsed' => '/old/?id=5'], preserve: true);
+        $this->assertSame('/old?id=5', $rule['sourceUri']);
+        $this->assertSame(RedirectQueryStringMode::Match, $rule['queryStringMode']);
+        $this->assertSame(RedirectType::Exact, $rule['type']);
+    }
+
+    public function testTargetStaysWhenRetourDoesNotResolveSites(): void
+    {
+        $this->assertSame([2 => '/new'], $this->rule(['siteId' => 2], resolveSites: false)['targets']);
+    }
+}

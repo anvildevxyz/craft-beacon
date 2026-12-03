@@ -1,0 +1,388 @@
+<?php
+
+namespace anvildev\beacon\services;
+
+use anvildev\beacon\elements\RedirectElement;
+use anvildev\beacon\enums\RedirectQueryStringMode;
+use anvildev\beacon\enums\RedirectSource;
+use anvildev\beacon\enums\RedirectStatusCode;
+use anvildev\beacon\enums\RedirectType;
+use anvildev\beacon\models\ImportResult;
+use anvildev\beacon\Plugin;
+use Craft;
+use craft\db\Query;
+use craft\enums\PropagationMethod;
+use craft\models\Site;
+use yii\base\Component;
+
+/**
+ * Imports the static redirects of the Retour plugin from its database table.
+ *
+ * Retour matches the full request path; Beacon matches the site-relative path
+ * without a trailing slash. Each rule is converted so that it matches the same
+ * requests, and a rule that cannot be converted is reported, never guessed.
+ *
+ * @phpstan-import-type ImportError from \anvildev\beacon\models\ImportResult
+ * @phpstan-type SiteLocation array{id:int, host:string, prefix:string}
+ * @phpstan-type ConvertedRule array{sourceUri:string, type:RedirectType, queryStringMode:RedirectQueryStringMode, statusCode:int, targets:array<int,string>, warning:?string}
+ */
+class RetourImporter extends Component
+{
+    public const TABLE = '{{%retour_static_redirects}}';
+
+    /**
+     * Whether the Retour table exists. Retour itself does not have to be enabled.
+     */
+    public function isAvailable(): bool
+    {
+        return Craft::$app->getDb()->tableExists(self::TABLE);
+    }
+
+    /**
+     * Imports every Retour redirect inside a single transaction. In the result,
+     * `lineNumber` is the ID of the Retour redirect.
+     *
+     * A source that already has a Beacon redirect on the same site is skipped,
+     * so the import can run more than once.
+     *
+     * @param bool $dryRun Convert and validate only; save nothing.
+     * @throws \Throwable if the import transaction cannot be committed.
+     */
+    public function import(bool $dryRun = false): ImportResult
+    {
+        $rows = (new Query())
+            ->from(self::TABLE)
+            ->orderBy(['priority' => SORT_ASC, 'id' => SORT_ASC])
+            ->all();
+        $sites = array_map(self::siteLocation(...), array_values(Craft::$app->getSites()->getAllSites()));
+        $settings = $this->retourSettings();
+
+        $errors = [];
+        $warnings = [];
+        $rules = [];
+        foreach ($rows as $row) {
+            $rule = self::convert($row, $sites, $settings['preserveQueryString'], $settings['resolveCraftSites']);
+            if (is_string($rule)) {
+                $errors[] = self::issue($row, $rule);
+                continue;
+            }
+            $rules[] = ['row' => $row, 'rule' => $rule];
+        }
+
+        // Site-specific rules go first. Otherwise an all-sites rule with the same
+        // source would claim it, and the more specific rule would be skipped.
+        usort($rules, static fn(array $a, array $b): int => count($a['rule']['targets']) <=> count($b['rule']['targets']));
+
+        $inserted = 0;
+        $run = function() use ($rules, $sites, $dryRun, &$inserted, &$errors, &$warnings): void {
+            $redirects = Plugin::$plugin->redirects;
+            $sortOrder = $redirects->nextSortOrder();
+            $claimed = [];
+
+            foreach ($rules as ['row' => $row, 'rule' => $rule]) {
+                $key = static fn(int $siteId): string => $siteId . ':' . mb_strtolower($rule['sourceUri']);
+                $freeTargets = array_filter(
+                    $rule['targets'],
+                    static fn(int $siteId): bool => !isset($claimed[$key($siteId)])
+                        && !$redirects->sourceClaimedOnSite($rule['sourceUri'], $siteId),
+                    ARRAY_FILTER_USE_KEY,
+                );
+                if ($freeTargets === []) {
+                    $errors[] = self::issue($row, 'a Beacon redirect with this source already exists');
+                    continue;
+                }
+
+                // One all-sites element when every site shares the target, else one element per site.
+                $isAllSites = empty($row['siteId'])
+                    && count($freeTargets) === count($sites)
+                    && count(array_unique($freeTargets)) === 1;
+                $elements = [];
+                foreach ($isAllSites ? array_slice($freeTargets, 0, 1, true) : $freeTargets as $siteId => $target) {
+                    $elements[] = $this->createElement(
+                        $rule,
+                        $siteId,
+                        $target,
+                        $isAllSites ? PropagationMethod::All : PropagationMethod::None,
+                        $sortOrder++,
+                    );
+                }
+
+                $reason = $this->saveAll($elements, $dryRun);
+                if ($reason !== null) {
+                    $errors[] = self::issue($row, $reason);
+                    continue;
+                }
+
+                $inserted++;
+                foreach (array_keys($freeTargets) as $siteId) {
+                    $claimed[$key($siteId)] = true;
+                }
+                if ($rule['warning'] !== null) {
+                    $warnings[] = self::issue($row, $rule['warning']);
+                }
+            }
+        };
+
+        $dryRun ? $run() : Craft::$app->getDb()->transaction($run);
+
+        return new ImportResult(
+            insertedCount: $inserted,
+            skippedCount: count($errors),
+            errors: $errors,
+            warnings: $warnings,
+        );
+    }
+
+    /**
+     * @param ConvertedRule $rule
+     */
+    private function createElement(array $rule, int $siteId, string $target, PropagationMethod $propagation, int $sortOrder): RedirectElement
+    {
+        $el = new RedirectElement();
+        $el->siteId = $siteId;
+        $el->propagationMethod = $propagation;
+        $el->title = $rule['sourceUri'];
+        $el->sourceUri = $rule['sourceUri'];
+        $el->targetUri = $target;
+        $el->statusCode = $rule['statusCode'];
+        $el->type = $rule['type']->value;
+        $el->queryStringMode = $rule['queryStringMode']->value;
+        $el->source = RedirectSource::RetourImport->value;
+        $el->sortOrder = $sortOrder;
+        return $el;
+    }
+
+    /**
+     * Validates every element before it saves the first one, so that a rule is
+     * never imported for only some of its sites.
+     *
+     * @param list<RedirectElement> $elements
+     * @return string|null The reason for the failure, or null on success.
+     */
+    private function saveAll(array $elements, bool $dryRun): ?string
+    {
+        foreach ($elements as $el) {
+            if (!$el->validate()) {
+                return implode(' ', array_unique($el->getFirstErrors()));
+            }
+        }
+        if ($dryRun) {
+            return null;
+        }
+        foreach ($elements as $el) {
+            if (!Craft::$app->getElements()->saveElement($el, false)) {
+                return 'the redirect could not be saved';
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Converts one Retour row. `targets` maps each site ID to its target URI.
+     *
+     * @param array<string, mixed> $row
+     * @param list<SiteLocation> $sites
+     * @return ConvertedRule|string The converted rule, or the reason why it cannot be imported.
+     */
+    private static function convert(array $row, array $sites, bool $preserveQueryString, bool $resolveCraftSites): array|string
+    {
+        if (!$row['enabled']) {
+            return 'the redirect is disabled in Retour';
+        }
+        $statusCode = (int) $row['redirectHttpCode'];
+        if (RedirectStatusCode::tryFrom($statusCode) === null) {
+            return "Beacon does not support the status code $statusCode";
+        }
+        $type = match ($row['redirectMatchType']) {
+            'exactmatch' => RedirectType::Exact,
+            'regexmatch' => RedirectType::Regex,
+            default => null,
+        };
+        if ($type === null) {
+            return "Beacon does not support the match type \"{$row['redirectMatchType']}\"";
+        }
+        $source = trim((string) $row['redirectSrcUrlParsed']);
+        $target = trim((string) $row['redirectDestUrl']);
+        if ($source === '' || $target === '') {
+            return 'the source or the target is empty';
+        }
+        if (str_contains($target, '{') && $type === RedirectType::Exact) {
+            return 'the target contains a reference tag';
+        }
+
+        if (!empty($row['siteId'])) {
+            $sites = array_values(array_filter($sites, static fn(array $s): bool => $s['id'] === (int) $row['siteId']));
+            if ($sites === []) {
+                return 'the site of the redirect does not exist';
+            }
+        }
+
+        $isFullUrl = $row['redirectSrcMatch'] === 'fullurl';
+        if ($isFullUrl) {
+            if ($type === RedirectType::Regex) {
+                return 'Beacon cannot match a regex against the full URL';
+            }
+            [$host, $source] = self::splitUrl($source);
+            $sites = array_values(array_filter($sites, static fn(array $s): bool => $host !== '' && $s['host'] === $host));
+            if ($sites === []) {
+                return 'the domain of the source does not belong to a site of the redirect';
+            }
+        }
+
+        $warning = null;
+        $anchor = '';
+        if ($type === RedirectType::Regex) {
+            $source = str_replace('\/', '/', $source);
+            if (str_starts_with($source, '^')) {
+                $anchor = '^';
+                $source = substr($source, 1);
+            }
+            $target = (string) preg_replace('/\\\\(\d{1,2})|\$\{(\d{1,2})\}/', '\$$1$2', $target);
+            if (preg_match('/\$0(?!\d)/', $target) === 1) {
+                return 'Beacon does not support $0 in the target';
+            }
+            // Retour replaces only the matched part of the URL, Beacon the whole URL.
+            $coversWholeUrl = ($anchor !== '' || str_starts_with($source, '/'))
+                && preg_match('/(\$|\.[*+]\)?)$/', $source) === 1;
+            if (!$coversWholeUrl) {
+                $warning = 'the regex can match only a part of the URL. Retour keeps the other part, Beacon does not. Check this redirect';
+            }
+        }
+
+        [$sites, $source] = self::stripSitePrefix($source, $sites, $isFullUrl);
+        if ($sites === []) {
+            return 'no site of the redirect serves the source URL';
+        }
+
+        // Beacon request paths have no trailing slash.
+        if ($type === RedirectType::Regex) {
+            $hasQuery = str_contains($source, '\?');
+            $source = '(?i)' . $anchor . preg_replace('~/\$$~', '/?$', $source);
+        } else {
+            [$path, $query] = array_pad(explode('?', $source, 2), 2, '');
+            $hasQuery = $query !== '';
+            $source = '/' . trim($path, '/') . ($hasQuery ? '?' . $query : '');
+        }
+
+        $targets = [];
+        foreach ($sites as $site) {
+            $siteTarget = $resolveCraftSites ? self::addSitePrefix($target, $site['prefix']) : $target;
+            if ($type === RedirectType::Exact && self::isLoop($source, $siteTarget, $site)) {
+                return 'the redirect points to itself, because Beacon ignores a trailing slash';
+            }
+            $targets[$site['id']] = $siteTarget;
+        }
+
+        return [
+            'sourceUri' => $source,
+            'type' => $type,
+            'queryStringMode' => match (true) {
+                $hasQuery => RedirectQueryStringMode::Match,
+                $preserveQueryString => RedirectQueryStringMode::Preserve,
+                default => RedirectQueryStringMode::Ignore,
+            },
+            'statusCode' => $statusCode,
+            'targets' => $targets,
+            'warning' => $warning,
+        ];
+    }
+
+    /**
+     * Removes the base path of a site (`/de`) from the source and keeps only the
+     * sites with that base path. Without a match, a full URL belongs only to the
+     * sites without a base path; a plain path applies to all of them.
+     *
+     * @param list<SiteLocation> $sites
+     * @return array{0:list<SiteLocation>, 1:string}
+     */
+    private static function stripSitePrefix(string $source, array $sites, bool $isFullUrl): array
+    {
+        $prefix = '';
+        foreach ($sites as $site) {
+            if (strlen($site['prefix']) > strlen($prefix) && self::hasPrefix($source, $site['prefix'])) {
+                $prefix = $site['prefix'];
+            }
+        }
+        if ($prefix === '' && !$isFullUrl) {
+            return [$sites, $source];
+        }
+        return [
+            array_values(array_filter($sites, static fn(array $s): bool => $s['prefix'] === $prefix)),
+            substr($source, strlen($prefix)),
+        ];
+    }
+
+    /**
+     * Retour's `resolveCraftSites` setting adds the base path of the site to a
+     * root-relative target.
+     */
+    private static function addSitePrefix(string $target, string $prefix): string
+    {
+        return $prefix === '' || !str_starts_with($target, '/') || self::hasPrefix($target, $prefix)
+            ? $target
+            : $prefix . $target;
+    }
+
+    private static function hasPrefix(string $path, string $prefix): bool
+    {
+        return $prefix !== '' && preg_match('~^' . preg_quote($prefix, '~') . '(?=[/?]|$)~i', $path) === 1;
+    }
+
+    /**
+     * @param SiteLocation $site
+     */
+    private static function isLoop(string $source, string $target, array $site): bool
+    {
+        [$host, $path] = self::splitUrl($target);
+        if ($host !== '' && $host !== $site['host']) {
+            return false;
+        }
+        return strcasecmp(rtrim($site['prefix'] . $source, '/'), rtrim($path, '/')) === 0;
+    }
+
+    /**
+     * @return array{0:string, 1:string} The lowercase host (empty for a path) and the rest of the URL.
+     */
+    private static function splitUrl(string $url): array
+    {
+        return preg_match('~^https?://([^/?#]+)(.*)$~i', $url, $m) === 1
+            ? [strtolower($m[1]), $m[2]]
+            : ['', $url];
+    }
+
+    /**
+     * @return SiteLocation
+     */
+    private static function siteLocation(Site $site): array
+    {
+        [$host, $path] = self::splitUrl((string) $site->getBaseUrl());
+        $path = trim($path, '/');
+        return ['id' => (int) $site->id, 'host' => $host, 'prefix' => $path === '' ? '' : '/' . $path];
+    }
+
+    /**
+     * Reads the two Retour settings that change the result of a redirect. The
+     * config file wins over the project config, as it does in Retour.
+     *
+     * @return array{preserveQueryString:bool, resolveCraftSites:bool}
+     */
+    private function retourSettings(): array
+    {
+        $stored = Craft::$app->getProjectConfig()->get('plugins.retour.settings');
+        $file = Craft::$app->getConfig()->getConfigFromFile('retour');
+        $settings = array_merge(is_array($stored) ? $stored : [], is_array($file) ? $file : []);
+        return [
+            'preserveQueryString' => (bool) ($settings['preserveQueryString'] ?? false),
+            'resolveCraftSites' => (bool) ($settings['resolveCraftSites'] ?? true),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return ImportError
+     */
+    private static function issue(array $row, string $reason): array
+    {
+        return ['lineNumber' => (int) $row['id'], 'reason' => "{$row['redirectSrcUrlParsed']}: $reason"];
+    }
+}

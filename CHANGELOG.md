@@ -5,6 +5,7 @@
 ### Added
 - **Entry type defaults** for SEO meta. Per section and entry type, pick the Plain Text or CKEditor field that feeds the SEO title and description, the Assets field that feeds the social image, and a default Open Graph type and Twitter card. Edit them under **Settings → Content**. The resolution order is now: per-entry override → entry type defaults → section defaults → global defaults. A mapped title field replaces the `{title}` token, so the title template still applies; it is shortened to 70 characters. Sites without entry type defaults see no change. ([#61](https://github.com/anvildevxyz/craft-beacon/issues/61))
 - Feeds, `llms.txt`, the MCP and WebMCP tools, and the GEO Markdown excerpt fallback use the mapped description field when the SEO field has no description. ([#61](https://github.com/anvildevxyz/craft-beacon/issues/61))
+- `php craft beacon/redirects/import-retour` imports the redirects of the Retour plugin. Use `--dry-run` to see the result first. Redirects that Beacon cannot match are skipped and listed with a reason. See [Retour import](docs/RETOUR_IMPORT.md).
 
 ### Changed
 - When the social image asset has no public URL or is an SVG, Beacon now uses the next image source (entry image → entry type defaults image → default social image), instead of outputting no image or an SVG that Open Graph and Twitter cards do not support.
