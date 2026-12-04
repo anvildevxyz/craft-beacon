@@ -75,12 +75,14 @@ class RedirectServiceIntegrationTest extends TestCase
         }
     }
 
-    public function testRegexGetsTheOriginalUri(): void
+    public function testRegexMatchesWithAndWithoutTheTrailingSlash(): void
     {
         $site = $this->siteId();
         $this->makeRedirect($site, '^/slash/(\d+)/$', '/news/$1', ['type' => RedirectType::Regex->value]);
+        $this->makeRedirect($site, '^/no-slash$', '/new', ['type' => RedirectType::Regex->value]);
 
         $this->assertSame('/news/5', $this->service()->findRedirect($site, '/slash/5/')?->resolvedTarget);
+        $this->assertSame('/new', $this->service()->findRedirect($site, '/no-slash/')?->resolvedTarget);
     }
 
     public function testRedirectToItselfDoesNotHideTheNextExactRedirect(): void

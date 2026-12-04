@@ -80,7 +80,7 @@ class RedirectService extends Component
     private function resolveBuiltin(int $siteId, string $uri): ?Redirect
     {
         // Exact and glob sources have no trailing slash, but GraphQL clients can
-        // send one. Regex and custom rules get the original URI.
+        // send one. Regex and custom rules get the original URI first.
         $trimmedUri = RedirectSources::trimTrailingSlash($uri);
         [$uriPath, $uriQuery] = $this->matcher->splitPathQuery($trimmedUri);
 
@@ -106,6 +106,9 @@ class RedirectService extends Component
                 ?? RedirectQueryStringMode::Ignore;
             $subject = $rule['type'] === RedirectType::Glob->value ? $trimmedUri : $uri;
             $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $subject, $qsMode);
+            if ($match === null && $subject !== $trimmedUri) {
+                $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $trimmedUri, $qsMode);
+            }
             if ($match !== null) {
                 $target = $this->finaliseTarget($rule, $match['query'], $match['captures']);
                 if (!$this->pointsToItself($target, $uri, $siteId)) {

@@ -104,8 +104,9 @@ class Redirect404LogService extends Component
                         'hits' => new Expression('{{%beacon_redirect_404_log}}.[[hits]] + ' . (int) $row['count']),
                         'lastSeen' => $now,
                         'handled' => false,
-                        'referer' => $row['referer'],
                         'dateUpdated' => $now,
+                        // A hit without a referer must not remove the stored one.
+                        ...($row['referer'] !== null ? ['referer' => $row['referer']] : []),
                     ],
                 )->execute();
             } catch (\yii\db\Exception $e) {
