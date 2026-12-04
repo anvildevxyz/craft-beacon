@@ -237,7 +237,7 @@ class Plugin extends BasePlugin
 
     public bool $hasCpSettings = false;
     public bool $hasCpSection = true;
-    public string $schemaVersion = '1.8.0';
+    public string $schemaVersion = '1.8.1';
     public $controllerNamespace = 'anvildev\\beacon\\controllers';
 
     /**

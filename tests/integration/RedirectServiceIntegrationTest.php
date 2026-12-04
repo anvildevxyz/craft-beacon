@@ -4,6 +4,7 @@ namespace anvildev\beacon\tests\integration;
 
 use anvildev\beacon\elements\RedirectElement;
 use anvildev\beacon\enums\RedirectType;
+use anvildev\beacon\migrations\m261204_000001_redirect_source_trailing_slash;
 use anvildev\beacon\models\Redirect;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\records\RedirectRecord;
@@ -59,6 +60,80 @@ class RedirectServiceIntegrationTest extends TestCase
 
         $this->makeRedirect($site, '^/self-(.*)$', '/other/$1', ['type' => RedirectType::Regex->value]);
         $this->assertSame('/other/new', $this->service()->findRedirect($site, '/self-new')?->resolvedTarget);
+    }
+
+    public function testTrailingSlashIsIgnored(): void
+    {
+        $site = $this->siteId();
+        $this->makeRedirect($site, '/old-a/', '/new');
+        $this->makeRedirect($site, '/old-b', '/new');
+        $this->makeRedirect($site, '/old-c/*/', '/new', ['type' => RedirectType::Glob->value]);
+        $this->makeRedirect($site, '/old-d/?id=5', '/new', ['qsMode' => 'match']);
+
+        foreach (['/old-a', '/old-a/', '/old-b', '/old-b/', '/old-c/x', '/old-c/x/', '/old-d?id=5', '/old-d/?id=5'] as $uri) {
+            $this->assertSame('/new', $this->service()->findRedirect($site, $uri)?->resolvedTarget, $uri);
+        }
+    }
+
+    public function testElementSourceWithTrailingSlashSurvivesTheNextSync(): void
+    {
+        $site = $this->siteId();
+        $owner = (int) $this->makeRedirect($site, '/owner', '/x')->id;
+
+        $this->assertSame(1, $this->service()->syncElementSources($owner, $site, '/new', ['/attached/'])['added']);
+        $this->assertSame(
+            ['added' => 0, 'removed' => 0, 'kept' => 1],
+            $this->service()->syncElementSources($owner, $site, '/new', ['/attached/']),
+        );
+    }
+
+    public function testMigrationRemovesTrailingSlashes(): void
+    {
+        $site = $this->siteId();
+        $ids = [];
+        // Save valid sources first, then write the old values as 1.8.0 stored them.
+        foreach ([
+            'plain' => ['/m-a/', 'exact'],
+            'query' => ['/m-b/?id=5', 'exact'],
+            'glob' => ['/m-c/*/', 'glob'],
+            'regex' => ['^/m-d/', 'regex'],
+            'root' => ['/', 'exact'],
+            'working' => ['/m-e', 'exact'],
+            'duplicate' => ['/m-e/', 'exact'],
+            'disabled' => ['/m-f', 'exact'],
+            'enabled' => ['/m-f/', 'exact'],
+        ] as $key => [$source, $type]) {
+            $ids[$key] = (int) $this->makeRedirect($site, $source, "/to-$key", [
+                'type' => $type,
+                'enabled' => $key !== 'disabled',
+            ])->id;
+            RedirectRecord::updateAll(['sourceUri' => $source], ['id' => $ids[$key]]);
+        }
+
+        ob_start();
+        try {
+            $migration = new m261204_000001_redirect_source_trailing_slash();
+            $this->assertTrue($migration->safeUp());
+            $this->assertTrue($migration->safeUp());
+        } finally {
+            ob_end_clean();
+        }
+
+        $sources = array_map(static fn(int $id): string => (string) RedirectRecord::findOne($id)?->sourceUri, $ids);
+        $this->assertSame([
+            'plain' => '/m-a',
+            'query' => '/m-b?id=5',
+            'glob' => '/m-c/*',
+            'regex' => '^/m-d/',
+            'root' => '/',
+            'working' => '/m-e',
+            'duplicate' => '/m-e/',
+            'disabled' => '/m-f',
+            'enabled' => '/m-f',
+        ], $sources);
+        $this->assertSame('/m-a', RedirectElement::find()->id($ids['plain'])->siteId($site)->one()?->title);
+        $this->assertSame('/to-working', $this->service()->findRedirect($site, '/m-e')?->resolvedTarget);
+        $this->assertSame('/to-enabled', $this->service()->findRedirect($site, '/m-f')?->resolvedTarget);
     }
 
     public function testNamedGroupIsACapture(): void

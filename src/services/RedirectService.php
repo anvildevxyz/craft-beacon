@@ -10,6 +10,7 @@ use anvildev\beacon\enums\RedirectType;
 use anvildev\beacon\events\AfterMatchRedirectEvent;
 use anvildev\beacon\events\BeforeMatchRedirectEvent;
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\helpers\RedirectSources;
 use anvildev\beacon\helpers\RedirectStructure;
 use anvildev\beacon\helpers\RedirectTargets;
 use anvildev\beacon\models\Redirect;
@@ -52,6 +53,8 @@ class RedirectService extends Component
 
     public function findRedirect(int $siteId, string $uri): ?Redirect
     {
+        // Saved sources have no trailing slash. GraphQL clients can send one.
+        $uri = RedirectSources::trimTrailingSlash($uri);
         // Matching orders by sortOrder; make sure any pending (debounced) resync
         // is applied before we read it. No-op on the front-end hot path, where
         // nothing in this request touched the structure.
@@ -479,7 +482,7 @@ class RedirectService extends Component
     public function syncElementSources(int $elementId, int $elementSiteId, string $targetUri, array $sourceUris): array
     {
         $sourceUris = array_values(array_unique(array_filter(
-            array_map(static fn(string $u): string => trim($u), $sourceUris),
+            array_map(static fn(string $u): string => RedirectSources::normalize($u), $sourceUris),
             static fn(string $u): bool => $u !== '',
         )));
 
@@ -583,6 +586,7 @@ class RedirectService extends Component
 
     public function createAutoRedirect(int $siteId, string $source, string $target): void
     {
+        $source = RedirectSources::normalize($source);
         if ($this->sourceClaimedOnSite($source, $siteId)) {
             return;
         }
