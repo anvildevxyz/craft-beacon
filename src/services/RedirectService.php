@@ -586,7 +586,6 @@ class RedirectService extends Component
 
     public function createAutoRedirect(int $siteId, string $source, string $target): void
     {
-        $source = RedirectSources::normalize($source);
         if ($this->sourceClaimedOnSite($source, $siteId)) {
             return;
         }
@@ -616,7 +615,7 @@ class RedirectService extends Component
         return RedirectElement::find()
             ->siteId($siteId)
             ->status(null)
-            ->andWhere(['beacon_redirects.sourceUri' => $sourceUri])
+            ->andWhere(['beacon_redirects.sourceUri' => RedirectSources::normalize($sourceUri)])
             ->exists();
     }
 
@@ -740,8 +739,7 @@ class RedirectService extends Component
         if (!is_string($path) || $path === '') {
             $path = $uri;
         }
-        $path = '/' . ltrim($path, '/');
-        return $path === '/' ? '/' : rtrim($path, '/');
+        return RedirectSources::trimTrailingSlash('/' . ltrim($path, '/'));
     }
 
     public function stashOldUri(int $entryId, string $uri, int $siteId): void
