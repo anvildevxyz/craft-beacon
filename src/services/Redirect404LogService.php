@@ -4,6 +4,7 @@ namespace anvildev\beacon\services;
 
 use anvildev\beacon\helpers\Db;
 use anvildev\beacon\helpers\Redirect404LogQuery;
+use anvildev\beacon\helpers\RedirectSources;
 use anvildev\beacon\records\Redirect404LogRecord;
 use Craft;
 use craft\db\Query;
@@ -51,6 +52,8 @@ class Redirect404LogService extends Component
             return false;
         }
 
+        // GraphQL clients can send `/missing/` and `/missing` for the same page.
+        $uri = RedirectSources::trimTrailingSlash($uri);
         $key = $siteId . "\0" . $uri;
         if (isset($this->pendingUpserts[$key])) {
             $this->pendingUpserts[$key]['count']++;

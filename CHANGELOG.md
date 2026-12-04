@@ -1,5 +1,10 @@
 # Changelog — Beacon
 
+## Unreleased
+
+### Fixed
+- The GraphQL mutation `beaconTrack404` logs a URI with and without a trailing slash as one entry in the 404 log.
+
 ## 1.8.1 — 2026-12-04
 
 ### Fixed

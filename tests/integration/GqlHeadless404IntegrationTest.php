@@ -90,6 +90,23 @@ class GqlHeadless404IntegrationTest extends TestCase
         $this->assertSame(2, (int) Redirect404LogRecord::findOne(['siteId' => $site, 'uri' => '/gone-page'])->hits);
     }
 
+    public function testTrack404LogsTrailingSlashAsTheSameUri(): void
+    {
+        $site = $this->siteId();
+
+        foreach (['/gone-slash/', '/gone-slash', '/gone-slash/?a=1', '/gone-slash?a=1'] as $uri) {
+            $this->assertTrue(BeaconRedirectMutations::track404(null, ['siteId' => $site, 'uri' => $uri])['logged']);
+        }
+
+        $hits = Redirect404LogRecord::find()
+            ->select(['hits', 'uri'])
+            ->where(['like', 'uri', '/gone-slash%', false])
+            ->indexBy('uri')
+            ->column();
+        ksort($hits);
+        $this->assertSame(['/gone-slash' => 2, '/gone-slash?a=1' => 2], array_map('intval', $hits));
+    }
+
     public function testTrack404FiltersBotUserAgents(): void
     {
         $site = $this->siteId();
