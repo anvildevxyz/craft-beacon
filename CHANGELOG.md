@@ -1,6 +1,6 @@
 # Changelog — Beacon
 
-## Unreleased
+## 1.8.1 — 2026-12-04
 
 ### Fixed
 - Exact and glob redirects with a trailing slash in the source, such as `/old/`, now match. Before, they returned a 404. An update also corrects existing redirects. If a corrected redirect would replace one that works, the update disables it and lists it in the migration output. ([#76](https://github.com/anvildevxyz/craft-beacon/issues/76))
