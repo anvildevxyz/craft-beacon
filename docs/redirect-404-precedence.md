@@ -68,7 +68,7 @@ Hits are recorded **after** the rewrite (`recordHit()` runs inline). A DB error 
 
 | Scenario | Behaviour |
 |---|---|
-| Request for `/foo/`, rule for `/foo` (no trailing slash) | Exact match is **literal** — trailing slash is significant. Add both, or use a glob `/foo*`. |
+| Request for `/foo/`, rule for `/foo`, or the reverse | Matches. Beacon removes the trailing slash from the request and from exact and glob sources. Regex sources stay unchanged, so do not end a regex with a required slash. |
 | Rule target points back to a 404 URL | Beacon will redirect, the next request 404s, browser surfaces the 404. No loop detection — author rules carefully. |
 | Two enabled rules with the same exact source on the same site | Whichever ID is lower wins (DB order). Use the CP to disable the loser. |
 | Redirect to an external host | Supported. `targetUri` may be absolute (`https://…`); CRLF/NUL is still stripped. |

@@ -10,6 +10,7 @@ use anvildev\beacon\enums\RedirectType;
 use anvildev\beacon\events\AfterMatchRedirectEvent;
 use anvildev\beacon\events\BeforeMatchRedirectEvent;
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\helpers\RedirectSources;
 use anvildev\beacon\helpers\RedirectStructure;
 use anvildev\beacon\helpers\RedirectTargets;
 use anvildev\beacon\models\Redirect;
@@ -78,12 +79,14 @@ class RedirectService extends Component
 
     private function resolveBuiltin(int $siteId, string $uri): ?Redirect
     {
-        [$uriPath, $uriQuery] = $this->matcher->splitPathQuery($uri);
+        // Exact and glob sources have no trailing slash, but GraphQL clients can
+        // send one. Regex and custom rules get the original URI.
+        $trimmedUri = RedirectSources::trimTrailingSlash($uri);
+        [$uriPath, $uriQuery] = $this->matcher->splitPathQuery($trimmedUri);
 
         // Match-mode exact rules carry their full path+query in `sourceUri`.
         if ($uriQuery !== '') {
-            $exact = $this->lookupExact($siteId, $uriPath . '?' . $uriQuery);
-            if ($exact !== null) {
+            foreach ($this->lookupExact($siteId, $uriPath . '?' . $uriQuery) as $exact) {
                 $target = $this->finaliseTarget($exact, '', []);
                 if (!$this->pointsToItself($target, $uri, $siteId)) {
                     return $this->toModel($exact, $siteId, $target);
@@ -91,8 +94,7 @@ class RedirectService extends Component
             }
         }
 
-        $exact = $this->lookupExact($siteId, $uriPath);
-        if ($exact !== null) {
+        foreach ($this->lookupExact($siteId, $uriPath) as $exact) {
             $target = $this->finaliseTarget($exact, $uriQuery, []);
             if (!$this->pointsToItself($target, $uri, $siteId)) {
                 return $this->toModel($exact, $siteId, $target);
@@ -102,7 +104,8 @@ class RedirectService extends Component
         foreach ($this->wildcardRulesForSite($siteId) as $rule) {
             $qsMode = RedirectQueryStringMode::tryFrom((string) $rule['queryStringMode'])
                 ?? RedirectQueryStringMode::Ignore;
-            $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $uri, $qsMode);
+            $subject = $rule['type'] === RedirectType::Glob->value ? $trimmedUri : $uri;
+            $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $subject, $qsMode);
             if ($match !== null) {
                 $target = $this->finaliseTarget($rule, $match['query'], $match['captures']);
                 if (!$this->pointsToItself($target, $uri, $siteId)) {
@@ -158,16 +161,16 @@ class RedirectService extends Component
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return list<array<string, mixed>>
      */
-    private function lookupExact(int $siteId, string $uri): ?array
+    private function lookupExact(int $siteId, string $uri): array
     {
-        /** @var array<string, mixed>|null $row */
-        $row = $this->liveQuery($siteId)
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->liveQuery($siteId)
             ->select(['r.id', 'r.sourceUri', 'r.targetUri', 'r.statusCode', 'r.type', 'r.queryStringMode'])
             ->andWhere(['r.sourceUri' => $uri, 'r.type' => RedirectType::Exact->value])
-            ->one();
-        return $row ?: null;
+            ->all();
+        return $rows;
     }
 
     /** @var array<int, list<array<string, mixed>>> */
@@ -479,7 +482,7 @@ class RedirectService extends Component
     public function syncElementSources(int $elementId, int $elementSiteId, string $targetUri, array $sourceUris): array
     {
         $sourceUris = array_values(array_unique(array_filter(
-            array_map(static fn(string $u): string => trim($u), $sourceUris),
+            array_map(static fn(string $u): string => RedirectSources::normalize($u), $sourceUris),
             static fn(string $u): bool => $u !== '',
         )));
 
@@ -512,7 +515,6 @@ class RedirectService extends Component
                     }
                 }
                 $kept++;
-                unset($existingBySource[$uri]);
                 continue;
             }
             if ($this->sourceClaimedOnSite($uri, $elementSiteId)) {
@@ -540,7 +542,10 @@ class RedirectService extends Component
             }
         }
 
-        foreach ($existingBySource as $row) {
+        foreach ($existing as $row) {
+            if (in_array((string) $row->sourceUri, $sourceUris, true)) {
+                continue;
+            }
             Craft::$app->getElements()->deleteElement($row);
             $removed++;
         }
@@ -555,6 +560,7 @@ class RedirectService extends Component
     {
         $col = (new Query())
             ->select(['sourceUri'])
+            ->distinct()
             ->from('{{%beacon_redirects}}')
             ->where([
                 'elementId' => $elementId,
@@ -612,7 +618,7 @@ class RedirectService extends Component
         return RedirectElement::find()
             ->siteId($siteId)
             ->status(null)
-            ->andWhere(['beacon_redirects.sourceUri' => $sourceUri])
+            ->andWhere(['beacon_redirects.sourceUri' => RedirectSources::normalize($sourceUri)])
             ->exists();
     }
 
@@ -736,8 +742,7 @@ class RedirectService extends Component
         if (!is_string($path) || $path === '') {
             $path = $uri;
         }
-        $path = '/' . ltrim($path, '/');
-        return $path === '/' ? '/' : rtrim($path, '/');
+        return RedirectSources::trimTrailingSlash('/' . ltrim($path, '/'));
     }
 
     public function stashOldUri(int $entryId, string $uri, int $siteId): void

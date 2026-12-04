@@ -5,6 +5,7 @@ namespace anvildev\beacon\elements;
 use anvildev\beacon\elements\db\RedirectQuery;
 use anvildev\beacon\enums\RedirectType;
 use anvildev\beacon\helpers\BeaconPermissions;
+use anvildev\beacon\helpers\RedirectSources;
 use anvildev\beacon\helpers\RedirectStructure;
 use anvildev\beacon\helpers\SafeRegex;
 use anvildev\beacon\helpers\Strings;
@@ -145,27 +146,10 @@ class RedirectElement extends Element
 
     public function beforeSave(bool $isNew): bool
     {
-        $this->sourceUri = $this->normalizeSourceUri();
+        $this->sourceUri = RedirectSources::normalize((string) $this->sourceUri, $this->type);
         // Source URI drives the element label / index name column.
         $this->title = (string) $this->sourceUri;
         return parent::beforeSave($isNew);
-    }
-
-    /**
-     * Exact/glob sources are path-relative and matched against the incoming
-     * path (which always has a leading slash), so normalise `hallo` → `/hallo`.
-     * Regex patterns and absolute URLs are left untouched.
-     */
-    private function normalizeSourceUri(): string
-    {
-        $src = trim((string) $this->sourceUri);
-        if ($src === '' || $this->type === RedirectType::Regex->value) {
-            return $src;
-        }
-        if (str_starts_with($src, '/') || preg_match('#^https?://#i', $src) === 1) {
-            return $src;
-        }
-        return '/' . $src;
     }
 
     public function afterSave(bool $isNew): void
