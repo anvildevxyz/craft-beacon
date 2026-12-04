@@ -1,6 +1,6 @@
 # Changelog — Beacon
 
-## Unreleased
+## 1.8.2 — 2026-12-04
 
 ### Fixed
 - The GraphQL mutation `beaconTrack404` logs a URI with and without a trailing slash as one entry in the 404 log. Existing duplicate entries stay until you handle them or the log cleanup removes them.
