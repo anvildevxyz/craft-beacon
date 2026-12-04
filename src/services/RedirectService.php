@@ -53,8 +53,6 @@ class RedirectService extends Component
 
     public function findRedirect(int $siteId, string $uri): ?Redirect
     {
-        // Saved sources have no trailing slash. GraphQL clients can send one.
-        $uri = RedirectSources::trimTrailingSlash($uri);
         // Matching orders by sortOrder; make sure any pending (debounced) resync
         // is applied before we read it. No-op on the front-end hot path, where
         // nothing in this request touched the structure.
@@ -81,12 +79,14 @@ class RedirectService extends Component
 
     private function resolveBuiltin(int $siteId, string $uri): ?Redirect
     {
-        [$uriPath, $uriQuery] = $this->matcher->splitPathQuery($uri);
+        // Exact and glob sources have no trailing slash, but GraphQL clients can
+        // send one. Regex and custom rules get the original URI.
+        $trimmedUri = RedirectSources::trimTrailingSlash($uri);
+        [$uriPath, $uriQuery] = $this->matcher->splitPathQuery($trimmedUri);
 
         // Match-mode exact rules carry their full path+query in `sourceUri`.
         if ($uriQuery !== '') {
-            $exact = $this->lookupExact($siteId, $uriPath . '?' . $uriQuery);
-            if ($exact !== null) {
+            foreach ($this->lookupExact($siteId, $uriPath . '?' . $uriQuery) as $exact) {
                 $target = $this->finaliseTarget($exact, '', []);
                 if (!$this->pointsToItself($target, $uri, $siteId)) {
                     return $this->toModel($exact, $siteId, $target);
@@ -94,8 +94,7 @@ class RedirectService extends Component
             }
         }
 
-        $exact = $this->lookupExact($siteId, $uriPath);
-        if ($exact !== null) {
+        foreach ($this->lookupExact($siteId, $uriPath) as $exact) {
             $target = $this->finaliseTarget($exact, $uriQuery, []);
             if (!$this->pointsToItself($target, $uri, $siteId)) {
                 return $this->toModel($exact, $siteId, $target);
@@ -105,7 +104,8 @@ class RedirectService extends Component
         foreach ($this->wildcardRulesForSite($siteId) as $rule) {
             $qsMode = RedirectQueryStringMode::tryFrom((string) $rule['queryStringMode'])
                 ?? RedirectQueryStringMode::Ignore;
-            $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $uri, $qsMode);
+            $subject = $rule['type'] === RedirectType::Glob->value ? $trimmedUri : $uri;
+            $match = $this->matcher->matchRule((string) $rule['type'], (string) $rule['sourceUri'], $subject, $qsMode);
             if ($match !== null) {
                 $target = $this->finaliseTarget($rule, $match['query'], $match['captures']);
                 if (!$this->pointsToItself($target, $uri, $siteId)) {
@@ -161,16 +161,16 @@ class RedirectService extends Component
     }
 
     /**
-     * @return array<string, mixed>|null
+     * @return list<array<string, mixed>>
      */
-    private function lookupExact(int $siteId, string $uri): ?array
+    private function lookupExact(int $siteId, string $uri): array
     {
-        /** @var array<string, mixed>|null $row */
-        $row = $this->liveQuery($siteId)
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->liveQuery($siteId)
             ->select(['r.id', 'r.sourceUri', 'r.targetUri', 'r.statusCode', 'r.type', 'r.queryStringMode'])
             ->andWhere(['r.sourceUri' => $uri, 'r.type' => RedirectType::Exact->value])
-            ->one();
-        return $row ?: null;
+            ->all();
+        return $rows;
     }
 
     /** @var array<int, list<array<string, mixed>>> */
@@ -515,7 +515,6 @@ class RedirectService extends Component
                     }
                 }
                 $kept++;
-                unset($existingBySource[$uri]);
                 continue;
             }
             if ($this->sourceClaimedOnSite($uri, $elementSiteId)) {
@@ -543,7 +542,10 @@ class RedirectService extends Component
             }
         }
 
-        foreach ($existingBySource as $row) {
+        foreach ($existing as $row) {
+            if (in_array((string) $row->sourceUri, $sourceUris, true)) {
+                continue;
+            }
             Craft::$app->getElements()->deleteElement($row);
             $removed++;
         }
@@ -558,6 +560,7 @@ class RedirectService extends Component
     {
         $col = (new Query())
             ->select(['sourceUri'])
+            ->distinct()
             ->from('{{%beacon_redirects}}')
             ->where([
                 'elementId' => $elementId,

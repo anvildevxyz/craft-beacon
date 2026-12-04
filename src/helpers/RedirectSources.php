@@ -12,7 +12,7 @@ final class RedirectSources
 {
     /**
      * Exact and glob sources get a leading slash and lose a trailing slash.
-     * Regex patterns and absolute URLs are left untouched.
+     * Regex patterns and absolute URLs do not change.
      */
     public static function normalize(string $source, string $type = RedirectType::Exact->value): string
     {

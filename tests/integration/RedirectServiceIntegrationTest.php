@@ -75,6 +75,23 @@ class RedirectServiceIntegrationTest extends TestCase
         }
     }
 
+    public function testRegexGetsTheOriginalUri(): void
+    {
+        $site = $this->siteId();
+        $this->makeRedirect($site, '^/slash/(\d+)/$', '/news/$1', ['type' => RedirectType::Regex->value]);
+
+        $this->assertSame('/news/5', $this->service()->findRedirect($site, '/slash/5/')?->resolvedTarget);
+    }
+
+    public function testRedirectToItselfDoesNotHideTheNextExactRedirect(): void
+    {
+        $site = $this->siteId();
+        $this->makeRedirect($site, '/twice/', '/twice');
+        $this->makeRedirect($site, '/twice', '/new');
+
+        $this->assertSame('/new', $this->service()->findRedirect($site, '/twice')?->resolvedTarget);
+    }
+
     public function testElementSourceWithTrailingSlashSurvivesTheNextSync(): void
     {
         $site = $this->siteId();
@@ -99,7 +116,9 @@ class RedirectServiceIntegrationTest extends TestCase
             'regex' => ['^/m-d/', 'regex'],
             'root' => ['/', 'exact'],
             'working' => ['/m-e', 'exact'],
-            'duplicate' => ['/m-e/', 'exact'],
+            'shadowed' => ['/m-e/', 'exact'],
+            'takeover' => ['/m-g/', 'exact'],
+            'victim' => ['/m-g', 'exact'],
             'disabled' => ['/m-f', 'exact'],
             'enabled' => ['/m-f/', 'exact'],
         ] as $key => [$source, $type]) {
@@ -127,12 +146,15 @@ class RedirectServiceIntegrationTest extends TestCase
             'regex' => '^/m-d/',
             'root' => '/',
             'working' => '/m-e',
-            'duplicate' => '/m-e/',
+            'shadowed' => '/m-e',
+            'takeover' => '/m-g',
+            'victim' => '/m-g',
             'disabled' => '/m-f',
             'enabled' => '/m-f',
         ], $sources);
         $this->assertSame('/m-a', RedirectElement::find()->id($ids['plain'])->siteId($site)->one()?->title);
         $this->assertSame('/to-working', $this->service()->findRedirect($site, '/m-e')?->resolvedTarget);
+        $this->assertSame('/to-victim', $this->service()->findRedirect($site, '/m-g')?->resolvedTarget);
         $this->assertSame('/to-enabled', $this->service()->findRedirect($site, '/m-f')?->resolvedTarget);
     }
 
