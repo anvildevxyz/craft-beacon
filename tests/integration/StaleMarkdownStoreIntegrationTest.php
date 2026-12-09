@@ -2,6 +2,7 @@
 
 namespace anvildev\beacon\tests\integration;
 
+use anvildev\beacon\console\controllers\MarkdownController;
 use anvildev\beacon\controllers\GeoExportController;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\tests\_support\MarkdownEntryFixtures;
@@ -82,6 +83,23 @@ class StaleMarkdownStoreIntegrationTest extends TestCase
 
         $this->expectException(NotFoundHttpException::class);
         (new GeoExportController('geo-export', Craft::$app))->actionIndex((int) $entry->id);
+    }
+
+    public function testSyncGenerateDeletesTheStoredRowOfASkippedEntry(): void
+    {
+        $exported = $this->createGuideEntry('generated');
+        $skipped = $this->storedEntry('generate-skipped', ['aiMarkdown' => ['enabled' => 'exclude']]);
+
+        $controller = new MarkdownController('markdown', Plugin::getInstance());
+        $controller->sync = true;
+        $controller->section = 'mdGuides';
+        $controller->type = 'entries';
+        ob_start();
+        $controller->actionGenerate();
+        ob_end_clean();
+
+        $this->assertNotNull($this->storedRow($exported), 'the exported entry gets a row');
+        $this->assertNull($this->storedRow($skipped), 'the stale row of the skipped entry is deleted');
     }
 
     /**
