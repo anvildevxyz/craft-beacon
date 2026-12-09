@@ -2,8 +2,15 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\events\RegisterSitemapsEvent;
 use anvildev\beacon\helpers\Xml;
+use anvildev\beacon\models\CustomSitemap;
+use anvildev\beacon\Plugin;
+use Craft;
+use craft\models\Site;
+use Throwable;
 use yii\base\Component;
+use yii\base\Event;
 
 /**
  * @phpstan-type SitemapCoreRow array{url: string, lastmod: string, priority?: float|int|string, changefreq?: string}
@@ -159,7 +166,35 @@ class SitemapService extends Component
     }
 
     /**
-     * @param list<array{url:string, lastmod:string}> $entries
+     * Collects the standalone sitemaps that listeners register for the site
+     * through {@see Plugin::EVENT_REGISTER_SITEMAPS}. If a listener throws,
+     * Beacon logs the error and returns no standalone sitemaps.
+     *
+     * @return array<string, CustomSitemap> Keyed by handle.
+     * @since 1.9.0
+     */
+    public function customSitemaps(Site $site): array
+    {
+        if (!Event::hasHandlers(Plugin::class, Plugin::EVENT_REGISTER_SITEMAPS)) {
+            return [];
+        }
+
+        $event = new RegisterSitemapsEvent($site);
+        try {
+            Event::trigger(Plugin::class, Plugin::EVENT_REGISTER_SITEMAPS, $event);
+        } catch (Throwable $e) {
+            // A faulty listener must not take down robots.txt and Beacon's own sitemaps.
+            Craft::error('A ' . Plugin::EVENT_REGISTER_SITEMAPS . ' listener failed: ' . $e->getMessage(), __METHOD__);
+            return [];
+        }
+
+        return $event->getSitemaps();
+    }
+
+    /**
+     * An entry without a `lastmod` (or with an empty one) omits the element.
+     *
+     * @param list<array{url:string, lastmod?:?string}> $entries
      */
     public function renderIndex(array $entries): string
     {
@@ -170,7 +205,9 @@ class SitemapService extends Component
         foreach ($entries as $entry) {
             $lines[] = '  <sitemap>';
             $lines[] = '    <loc>' . Xml::escape($entry['url']) . '</loc>';
-            $lines[] = '    <lastmod>' . Xml::escape($entry['lastmod']) . '</lastmod>';
+            if (($entry['lastmod'] ?? '') !== '') {
+                $lines[] = '    <lastmod>' . Xml::escape($entry['lastmod']) . '</lastmod>';
+            }
             $lines[] = '  </sitemap>';
         }
         $lines[] = '</sitemapindex>';

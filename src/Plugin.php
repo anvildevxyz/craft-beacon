@@ -195,6 +195,16 @@ class Plugin extends BasePlugin
     public const EVENT_REGISTER_SITEMAP_URLS = 'registerSitemapUrls';
 
     /**
+     * Register standalone sitemaps, each with its own `sitemap-{handle}.xml`
+     * route and document. Their entries are not merged into `sitemap.xml`.
+     *
+     * Event class: {@see \anvildev\beacon\events\RegisterSitemapsEvent}
+     *
+     * @since 1.9.0
+     */
+    public const EVENT_REGISTER_SITEMAPS = 'registerSitemaps';
+
+    /**
      * Fires before Beacon resolves an entry's meta, letting listeners pre-seed or
      * override the raw inputs that feed {@see \anvildev\beacon\services\MetaResolverService::resolve()}.
      *
@@ -601,6 +611,17 @@ class Plugin extends BasePlugin
                 ];
                 if (self::$plugin->settings->get()->geoMarkdownMdSuffixEnabled) {
                     $event->rules['<uri:.+>.md'] = 'beacon/geo-export/md';
+                }
+                // One exact route per registered handle, so unregistered
+                // `sitemap-*.xml` paths still reach the site's own templates.
+                // Only sitemap requests fire the event, not every page view.
+                $request = Craft::$app->getRequest();
+                $path = $request instanceof \craft\web\Request ? $request->getPathInfo() : '';
+                if (str_starts_with($path, 'sitemap-') && str_ends_with($path, '.xml')) {
+                    $customHandles = array_keys($this->sitemap->customSitemaps(Craft::$app->getSites()->getCurrentSite()));
+                    if ($customHandles !== []) {
+                        $event->rules['sitemap-<handle:' . implode('|', $customHandles) . '>.xml'] = 'beacon/sitemap/custom';
+                    }
                 }
             }
         );

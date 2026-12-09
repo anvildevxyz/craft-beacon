@@ -1,5 +1,10 @@
 # Changelog — Beacon
 
+## Unreleased
+
+### Added
+- `Plugin::EVENT_REGISTER_SITEMAPS` lets another plugin or module register a standalone sitemap. Beacon serves it at `sitemap-{handle}.xml`, with its own document. Beacon does not merge its entries into `sitemap.xml`. Each sitemap can have a `Sitemap:` line in `robots.txt` and an entry in the `sitemap.xml` index. `EVENT_REGISTER_SITEMAP_URLS` does not change. See [Recipe 11](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/EXTENSIBILITY_COOKBOOK.md#recipe-11-register-a-standalone-sitemap). ([#62](https://github.com/anvildevxyz/craft-beacon/issues/62))
+
 ## 1.8.2 — 2026-12-04
 
 ### Fixed

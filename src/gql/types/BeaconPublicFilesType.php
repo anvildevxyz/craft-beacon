@@ -43,7 +43,7 @@ class BeaconPublicFilesType extends BeaconObjectType
             ],
             'sitemap' => [
                 'type' => Type::nonNull(Type::string()),
-                'description' => 'Master sitemap.xml — a urlset, or a sitemap index when chunked (chunk URLs point at sitemap-N.xml; fetch their content via sitemapPart).',
+                'description' => 'Master sitemap.xml — a urlset, or a sitemap index when chunked or when a standalone sitemap asks for an index entry (chunk URLs point at sitemap-N.xml; fetch their content via sitemapPart).',
                 'resolve' => static fn(array $source): string => Plugin::$plugin->publicFiles->sitemapMaster(self::site($source)),
             ],
             'sitemapPart' => [

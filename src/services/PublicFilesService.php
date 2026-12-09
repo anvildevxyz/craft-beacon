@@ -8,6 +8,7 @@ use anvildev\beacon\helpers\Assets;
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\integrations\CommerceIntegration;
 use anvildev\beacon\models\AiCrawlerRule;
+use anvildev\beacon\models\CustomSitemap;
 use anvildev\beacon\models\SitemapSettings;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\services\llms\MarkdownBudgetTrimmer;
@@ -57,11 +58,20 @@ class PublicFilesService extends Component
             $scopes['prefixes'],
         );
 
+        $customSitemapUrls = array_map(
+            static fn(CustomSitemap $customSitemap): string => $customSitemap->url($site->id),
+            array_values(array_filter(
+                $plugin->sitemap->customSitemaps($site),
+                static fn(CustomSitemap $customSitemap): bool => $customSitemap->listInRobots,
+            )),
+        );
+
         return $plugin->robots->render(
             $settings->userAgentRules,
             $aiRules,
             $settings->sitemapUrl === 'auto' ? UrlHelper::siteUrl('sitemap.xml', null, null, $site->id) : $settings->sitemapUrl,
             $contentSignalLines,
+            $customSitemapUrls,
         );
     }
 
@@ -233,9 +243,16 @@ class PublicFilesService extends Component
         $merged = $sitemap->mergeCoreAndExtras($core, $event->getExtras(), $priority, $changefreq);
         $maxUrls = $sitemap->effectiveMaxUrlsPerFile(null);
 
+        // Standalone sitemaps that ask for an index entry force the index form:
+        // a `<urlset>` cannot point to other sitemaps.
+        $indexedCustomSitemaps = array_filter(
+            $sitemap->customSitemaps($site),
+            static fn(CustomSitemap $customSitemap): bool => $customSitemap->listInIndex,
+        );
+
         $cache->flush($site->id, RenderCacheType::Sitemap);
 
-        if ($merged === [] || count($merged) <= $maxUrls) {
+        if ($indexedCustomSitemaps === [] && ($merged === [] || count($merged) <= $maxUrls)) {
             $xml = $sitemap->renderUrlset($merged, $priority, $changefreq);
             $cache->set($site->id, RenderCacheType::Sitemap, null, $xml);
             return $xml;
@@ -248,6 +265,12 @@ class PublicFilesService extends Component
             $indexRows[] = [
                 'url' => UrlHelper::siteUrl("sitemap-{$n}.xml", [], null, $site->id),
                 'lastmod' => $sitemap->newestLastmodInChunk($chunk),
+            ];
+        }
+        foreach ($indexedCustomSitemaps as $customSitemap) {
+            $indexRows[] = [
+                'url' => $customSitemap->url($site->id),
+                'lastmod' => $customSitemap->lastmod,
             ];
         }
 
