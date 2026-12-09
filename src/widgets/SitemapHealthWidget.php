@@ -64,7 +64,6 @@ final class SitemapHealthWidget extends Widget
         $chunks = [];
         $totalUrls = 0;
         $lastRegen = null;
-        $hasIndex = false;
         $partCount = 0;
         foreach ($rows as $row) {
             // The master document's key is stored as '' (it was NULL before
@@ -77,9 +76,7 @@ final class SitemapHealthWidget extends Widget
             // Index row aggregates child URL counts in its `<sitemap>` entries
             // (not `<url>`), so its `substr_count` is 0 — but be defensive and
             // exclude it from totals regardless.
-            if ($key === 'index') {
-                $hasIndex = true;
-            } else {
+            if ($key !== 'index') {
                 $totalUrls += $urls;
                 if (str_starts_with($key, 'p:')) {
                     $partCount++;
@@ -100,7 +97,8 @@ final class SitemapHealthWidget extends Widget
         return [
             'hasCache' => $chunks !== [],
             'mode' => match (true) {
-                $hasIndex => 'chunked',
+                // A standalone sitemap with `listInIndex` forces an index over a single part.
+                $partCount > 1 => 'chunked',
                 $chunks === [] => 'empty',
                 default => 'single',
             },

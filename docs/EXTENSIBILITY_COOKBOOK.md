@@ -11,6 +11,7 @@ Beacon exposes a small, stable event + Twig API. This cookbook collects the patt
 | `Plugin::EVENT_DEFINE_META_TAGS` | `DefineMetaTagsEvent` | Final mutable container of rendered `<meta>` tags. Add/remove/replace individual tags by key. |
 | `Plugin::EVENT_DEFINE_SCHEMAS` | `DefineSchemasEvent` | When JSON-LD graph is being assembled. Mutate `$event->holder->nodes`. May fire multiple times per request — listeners must be idempotent. |
 | `Plugin::EVENT_REGISTER_SITEMAP_URLS` | `RegisterSitemapUrlsEvent` | While building `sitemap.xml`. Use `$event->pushUrl(...)` for synthetic URLs (CDN-served pages, off-Craft routes). |
+| `Plugin::EVENT_REGISTER_SITEMAPS` | `RegisterSitemapsEvent` | On `sitemap-*.xml` requests, and while building `robots.txt` and `sitemap.xml`. Use `$event->registerSitemap(...)` for a standalone sitemap with its own `sitemap-{handle}.xml` route. See [Recipe 11](#recipe-11-register-a-standalone-sitemap). |
 | `TrackingProviderRegistry::EVENT_REGISTER_PROVIDERS` | `RegisterTrackingProvidersEvent` | Add custom tracking providers (Plausible, in-house analytics, etc.). See [tracking-provider-cookbook.md](tracking-provider-cookbook.md). |
 | `RedirectService::EVENT_BEFORE_MATCH_REDIRECT` | `BeforeMatchRedirectEvent` | Before built-in redirect matching runs. Short-circuit by assigning `$event->redirect`, or veto with `$event->isHandled = true; $event->redirect = null`. |
 | `RedirectService::EVENT_AFTER_MATCH_REDIRECT` | `AfterMatchRedirectEvent` | After a redirect matched. Rewrite by assigning `$event->redirect` to a new {@see Redirect}; cancel with `$event->redirect = null`. |
@@ -142,6 +143,8 @@ Event::on(
 ```
 
 `pushUrl()` rows take precedence over core Beacon rows for the same `loc` (last writer wins).
+
+To serve a separate sitemap file with its own `<urlset>`, instead of adding URLs to `sitemap.xml`, see [Recipe 11](#recipe-11-register-a-standalone-sitemap).
 
 ## Recipe 5: Per-template overrides from Twig
 
@@ -387,6 +390,52 @@ final class InternalLinkingPillar implements PillarComputerInterface
 ### Performance note
 
 `$ctx->ast()` triggers a full content walk (Twig render or field read depending on `geoScoreContentRenderMode`). Cheap pillars that don't need content — like Freshness or Entity completeness — should never call `ast()`. If your pillar is invoked on every queue run, prefer fast field lookups over a full render. The built-in structural pillars share one walk per `compute()` call so the cost is amortised across all of them.
+
+## Recipe 11: Register a standalone sitemap
+
+Use `EVENT_REGISTER_SITEMAPS` when an integration needs its own sitemap file, for example a headless product catalog or content that an external system hosts. Beacon serves the file at `sitemap-{handle}.xml` on each site. Beacon does not merge its entries into `sitemap.xml`.
+
+```php
+use anvildev\beacon\events\RegisterSitemapsEvent;
+use anvildev\beacon\Plugin;
+use Craft;
+use craft\models\Site;
+use yii\base\Event;
+
+Event::on(
+    Plugin::class,
+    Plugin::EVENT_REGISTER_SITEMAPS,
+    static function (RegisterSitemapsEvent $event): void {
+        // Register the catalog on the English site only.
+        if ($event->site->handle !== 'en') {
+            return;
+        }
+
+        $event->registerSitemap(
+            handle: 'products',                 // served at /sitemap-products.xml
+            body: static fn (Site $site): ?string => Craft::$app->getCache()->getOrSet(
+                "catalog-sitemap-{$site->id}",
+                static fn () => CatalogSitemap::render($site), // your code: returns the complete XML document
+                3600,
+            ),
+            listInRobots: true,                 // add "Sitemap: …/sitemap-products.xml" to robots.txt (default)
+            listInIndex: false,                 // list it in the sitemap.xml index (default: false)
+            lastmod: null,                      // <lastmod> of the index entry, W3C datetime (optional)
+        );
+    }
+);
+```
+
+**Rules:**
+
+- **Handle.** Use lowercase letters, digits and hyphens, and start with a letter (maximum 64 characters). The handles `news`, `images` and `videos` are reserved. An invalid handle throws an `InvalidArgumentException`. If a listener throws, Beacon logs the error and serves no standalone sitemaps, but `robots.txt` and Beacon's own sitemaps still work. If two listeners register the same handle, the last registration wins.
+- **Body.** Give the complete XML document: a `<urlset>`, or a `<sitemapindex>` if you split the sitemap yourself. Beacon does not chunk, validate or cache the body. Give a string, or a closure that gets the `Site` and returns the document (a string or a `Stringable`, such as Twig `Markup`). Beacon calls the closure only when it serves the file. If the body is `null` or empty, Beacon returns a 404.
+- **Cost.** Beacon fires the event on each `sitemap-*.xml` request and each `robots.txt` request. Keep the listener cheap: do the expensive work in the closure, and cache the result yourself.
+- **Routes.** Beacon adds a route only for the handles that a listener registers for the current site. Other `sitemap-*.xml` paths still go to your own routes and templates.
+- **`robots.txt`.** With `listInRobots: true`, Beacon adds a `Sitemap:` line after the main sitemap line. Beacon adds the line also when the robots settings have no sitemap URL.
+- **Sitemap index.** With `listInIndex: true`, Beacon always serves `sitemap.xml` as a `<sitemapindex>`. The index lists Beacon's own URLs in `sitemap-1.xml`, `sitemap-2.xml`, … and then the standalone sitemaps. Beacon keeps the index in its render cache, and reads `listInIndex` and `lastmod` only when it rebuilds the index. Beacon rebuilds the index when sitemap content changes in Craft. After you add, remove or change a listener that uses `listInIndex`, or when `lastmod` must change, run `php craft beacon/cache/regenerate-sitemap --site=<handle>`.
+- **`EVENT_REGISTER_SITEMAP_URLS`.** This event does not change. The URLs that you push with `pushUrl()` stay in Beacon's own sitemap, not in the standalone sitemaps.
+- **GraphQL.** The `beaconFiles` query does not return standalone sitemaps. A headless front end requests `sitemap-{handle}.xml` from Craft directly.
 
 ## Where listeners should live
 

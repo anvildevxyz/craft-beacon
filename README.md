@@ -102,6 +102,7 @@ Beacon registers these site URLs automatically (overridable in `config/routes.ph
 - **`GET /sitemap-N.xml`** — child `urlset` for part *N* when chunked
 - **`GET /sitemap-news.xml`** — Google News sitemap (entries published within the last 48h, per-site News-sections config)
 - **`GET /sitemap-images.xml`** / **`GET /sitemap-videos.xml`** — image and video sitemaps built from related assets
+- **`GET /sitemap-<handle>.xml`** — a standalone sitemap that another plugin or module registers with `Plugin::EVENT_REGISTER_SITEMAPS`. See the [extensibility cookbook](docs/EXTENSIBILITY_COOKBOOK.md#recipe-11-register-a-standalone-sitemap).
 - **`GET /robots.txt`** — per-site User-agent rules + global AI crawler rules + sitemap pointer
 - **`GET /llms.txt`** — markdown summary of selected sections, with optional trust block (policy URL, license URL, contact email, preferred attribution). Also served at **`/.well-known/llms.txt`**.
 - **`GET /llms-full.txt`** — the optional long-form companion body (per-site `fullBody`, opt-in). Also served at **`/.well-known/llms-full.txt`**.
