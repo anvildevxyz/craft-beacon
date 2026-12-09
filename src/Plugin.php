@@ -1107,7 +1107,8 @@ class Plugin extends BasePlugin
                 }
                 $event->previewTargets[] = [
                     'label' => Craft::t('beacon', 'plugin.geo.markdown'),
-                    'url' => $settings->geoMarkdownMdSuffixEnabled
+                    // The homepage has no `.md` URL: `https://example.com.md` is a different domain.
+                    'url' => $settings->geoMarkdownMdSuffixEnabled && !GeoMarkdownExportService::isHomepageUri((string) $entry->uri)
                         ? rtrim($url, '/') . '.md'
                         : '/geo/export?id=' . (int) $entry->id,
                 ];

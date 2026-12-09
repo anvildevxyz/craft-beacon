@@ -6,12 +6,15 @@ use anvildev\beacon\helpers\ElementHtmlRenderer;
 use anvildev\beacon\helpers\GeoMarkdownFrontMatter;
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\helpers\Strings;
+use anvildev\beacon\integrations\CommerceIntegration;
 use anvildev\beacon\models\AiMarkdownOverride;
+use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\services\markdown\HtmlChromeStripper;
 use Craft;
 use craft\base\ElementInterface;
 use craft\elements\Entry;
+use craft\helpers\UrlHelper;
 use craft\models\Section;
 use yii\base\Component;
 
@@ -60,34 +63,9 @@ class GeoMarkdownExportService extends Component
     public function exportElement(ElementInterface $element): ?string
     {
         $settings = Plugin::$plugin->settings->get();
-        if (!$settings->geoMarkdownEnabled) {
-            $this->logExportDebug('GEO export skipped: geoMarkdownEnabled=false');
-            return null;
-        }
-
-        if ($element->getIsDraft() || $element->getIsUnpublishedDraft() || $element->getIsRevision()) {
-            $this->logExportDebug('GEO export skipped: draft/revision element');
-            return null;
-        }
-
-        if ($element->getStatus() !== 'live') {
-            $this->logExportDebug('GEO export skipped: element status not live');
-            return null;
-        }
-
-        if (SeoFieldReader::isNoIndexFor($element)) {
-            $this->logExportDebug('GEO export skipped: noindex is set');
-            return null;
-        }
-
-        $aiMarkdown = SeoFieldReader::readAiMarkdownFor($element);
-        if ($aiMarkdown->enabled === AiMarkdownOverride::ENABLED_EXCLUDE) {
-            $this->logExportDebug('GEO export skipped: per-element override = exclude');
-            return null;
-        }
-
-        if ($aiMarkdown->enabled !== AiMarkdownOverride::ENABLED_INCLUDE && !$this->isElementEligible($element, $settings)) {
-            $this->logExportDebug('GEO export skipped: element is not eligible (allowlist or commerce gate)');
+        $skipReason = $this->exportSkipReason($element, $settings);
+        if ($skipReason !== null) {
+            $this->logExportDebug('GEO export skipped: ' . $skipReason);
             return null;
         }
 
@@ -117,6 +95,84 @@ class GeoMarkdownExportService extends Component
             strlen($markdown),
         ));
         return $markdown;
+    }
+
+    /**
+     * The public URL of the element's Markdown export (an entry, or a Commerce
+     * product), or null when Beacon does not serve one. With the `.md` suffix setting on, this is `/{uri}.md`;
+     * otherwise (and for the homepage) it is `/geo/export?id=…`.
+     *
+     * @since 1.9.0
+     */
+    public function markdownUrl(ElementInterface $element): ?string
+    {
+        $settings = Plugin::$plugin->settings->get();
+        if (!self::isServedByExportRoutes($element)
+            || $this->exportSkipReason($element, $settings) !== null
+            || $element->getUrl() === null
+        ) {
+            return null;
+        }
+        $siteId = (int) $element->siteId;
+        $uri = (string) $element->uri;
+        // Built from the URI, not the page URL, so it also works without pretty URLs (`index.php?p=`).
+        if ($settings->geoMarkdownMdSuffixEnabled && !self::isHomepageUri($uri)) {
+            return UrlHelper::siteUrl(trim($uri, '/') . '.md', null, null, $siteId);
+        }
+
+        return UrlHelper::siteUrl('geo/export', ['id' => (int) $element->id], null, $siteId);
+    }
+
+    /**
+     * The export routes look up only entries, and Commerce products when the
+     * Commerce gate is on (see {@see CommerceIntegration::findLiveMarkdownElement()}).
+     */
+    private static function isServedByExportRoutes(ElementInterface $element): bool
+    {
+        if ($element instanceof Entry) {
+            return true;
+        }
+
+        return class_exists('craft\\commerce\\elements\\Product')
+            && $element instanceof \craft\commerce\elements\Product
+            && CommerceIntegration::isMarkdownEligible();
+    }
+
+    /**
+     * Whether an entry URI is the homepage (`''`, `/` or `__home__`). The homepage
+     * has no `.md` URL: `https://example.com.md` is a different domain.
+     */
+    public static function isHomepageUri(string $uri): bool
+    {
+        return trim($uri, '/') === '' || $uri === '__home__';
+    }
+
+    /**
+     * Why Beacon does not export the element, or null when it does.
+     */
+    private function exportSkipReason(ElementInterface $element, Settings $settings): ?string
+    {
+        if (!$settings->geoMarkdownEnabled) {
+            return 'geoMarkdownEnabled=false';
+        }
+        if ($element->getIsDraft() || $element->getIsUnpublishedDraft() || $element->getIsRevision()) {
+            return 'draft/revision element';
+        }
+        if ($element->getStatus() !== 'live') {
+            return 'element status not live';
+        }
+        if (SeoFieldReader::isNoIndexFor($element)) {
+            return 'noindex is set';
+        }
+        $aiMarkdown = SeoFieldReader::readAiMarkdownFor($element);
+        if ($aiMarkdown->enabled === AiMarkdownOverride::ENABLED_EXCLUDE) {
+            return 'per-element override = exclude';
+        }
+        if ($aiMarkdown->enabled !== AiMarkdownOverride::ENABLED_INCLUDE && !$this->isElementEligible($element, $settings)) {
+            return 'element is not eligible (allowlist or commerce gate)';
+        }
+
+        return null;
     }
 
     /**
@@ -161,7 +217,7 @@ class GeoMarkdownExportService extends Component
         return ElementHtmlRenderer::render($element);
     }
 
-    private function buildFromBodyField(ElementInterface $element, \anvildev\beacon\models\Settings $settings): string
+    private function buildFromBodyField(ElementInterface $element, Settings $settings): string
     {
         $bodyField = trim($settings->geoMarkdownBodyFieldHandle) ?: 'body';
         $body = $this->resolveBodyText($element, $bodyField) ?? '';
@@ -175,7 +231,7 @@ class GeoMarkdownExportService extends Component
      * Layers Site → Section → Element → per-element SEO field front matter.
      * The SEO field override wins even over auto-derived keys (title, canonical, lastUpdated).
      */
-    private function buildFrontMatter(ElementInterface $element, \anvildev\beacon\models\Settings $settings, int $tokens = 0): string
+    private function buildFrontMatter(ElementInterface $element, Settings $settings, int $tokens = 0): string
     {
         return GeoMarkdownFrontMatter::render(GeoMarkdownFrontMatter::mergeLayers(
             $tokens > 0 ? ['tokens' => $tokens] : [],
@@ -219,7 +275,7 @@ class GeoMarkdownExportService extends Component
      * Entry: section allowlist (empty = all). Product: Commerce eligibility gate.
      * Other element types are always eligible as an extension point.
      */
-    private function isElementEligible(ElementInterface $element, \anvildev\beacon\models\Settings $settings): bool
+    private function isElementEligible(ElementInterface $element, Settings $settings): bool
     {
         if ($element instanceof Entry) {
             return $this->isAllowedSection($element, $settings->geoMarkdownSectionAllowlist);

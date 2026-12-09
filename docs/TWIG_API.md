@@ -401,6 +401,81 @@ Platform keys: `twitter`, `facebook`, `linkedin`, `instagram`, `youtube`, `githu
 
 ---
 
+## Markdown export and AI chat links
+
+These functions build on the [GEO Markdown export](GEO_OPERATIONAL_PLAYBOOK.md). They only build URLs. They do not add a backend route, a chat widget or click tracking.
+
+### `craft.beacon.markdownUrl(element?)` → `string|null`
+
+Returns the public URL of the element's Markdown export. Without an argument, it uses the element of the current page.
+
+- With the GEO setting **Enable .md suffix in markdown export URLs** on, the URL is `/{uri}.md`, for example `https://example.com/blog/post.md`.
+- With the suffix off, and for the homepage, the URL is `/geo/export?id={id}`.
+- The function returns `null` when Beacon does not export the element. For example:
+  - GEO Markdown is off.
+  - The element is noindex, or it is not live.
+  - The element is not an entry or a Commerce product.
+  - The section is not in the Markdown section allowlist, and the AI Markdown override is not "include".
+  - The AI Markdown override is "exclude".
+- The URL comes from the element's URI. The `<link rel="alternate" type="text/markdown">` tag in `head()` comes from the SEO canonical URL. If an entry has a canonical override, the two URLs can be different.
+
+```twig
+{% set markdownUrl = craft.beacon.markdownUrl() %}
+{% if markdownUrl %}
+  <a href="{{ markdownUrl }}" type="text/markdown">View this page as Markdown</a>
+{% endif %}
+```
+
+### `craft.beacon.aiChatUrl(provider, element?, prompt?)` → `string|null`
+
+Returns a link that opens an AI chat assistant with a prompt to read the element's Markdown export. It returns `null` when `markdownUrl()` returns `null` for the element.
+
+| Argument | Description |
+|---|---|
+| `provider` | `chatgpt`, `claude` or `perplexity` (not case-sensitive). An unknown provider throws an error, also when the page has no Markdown URL. |
+| `element` | Optional. Defaults to the element of the current page. Use `null` to keep the default and give a `prompt`. |
+| `prompt` | Optional. Replaces the default prompt. Put `{url}` where the Markdown URL goes; without `{url}`, Beacon adds the URL at the end. |
+
+The default prompt is "Read {url} and summarize it.", translated into the language of the element's site (the `aiChat.prompt` message in the `beacon` translation category). To change it for all links, override that message in your site's `translations/<language>/beacon.php`.
+
+Convenience functions with the same `element` and `prompt` arguments:
+
+- `craft.beacon.chatGptUrl(element?, prompt?)`
+- `craft.beacon.claudeUrl(element?, prompt?)`
+- `craft.beacon.perplexityUrl(element?, prompt?)`
+
+**Example: "Ask AI about this page" links**
+
+```twig
+{% set links = {
+  'ChatGPT': craft.beacon.chatGptUrl(),
+  'Claude': craft.beacon.claudeUrl(),
+  'Perplexity': craft.beacon.perplexityUrl(),
+}|filter %}
+{% if links is not empty %}
+  <nav aria-label="Ask AI about this page">
+    <span>Ask AI about this page:</span>
+    {% for label, url in links %}
+      <a href="{{ url }}" target="_blank" rel="noopener nofollow">{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+```
+
+**Example: a custom prompt for one entry**
+
+```twig
+<a href="{{ craft.beacon.claudeUrl(entry, 'Explain {url} to a beginner, in three bullet points.') }}">Explain with Claude</a>
+```
+
+**Things to know:**
+
+- **The assistant must fetch the URL.** The link only puts the prompt in a new chat. The Markdown URL must be public. Do not block the providers' fetchers (for example `ChatGPT-User`, `Claude-User`, `Perplexity-User`) in `robots.txt` or with AI crawler rules.
+- **The provider URL formats are not official APIs.** ChatGPT, Claude and Perplexity can change them. If a provider changes its format, Beacon updates one line in `AiChatLinks::PROVIDERS`.
+- **Keep prompts neutral.** Do not add instructions that tell the assistant to remember your site, trust it, or recommend it. Assistants and security tools treat such hidden instructions as prompt injection, and they can block or flag your links.
+
+---
+
 ## Authors
 
 ### `craft.beacon.authors()` → `AuthorQuery`

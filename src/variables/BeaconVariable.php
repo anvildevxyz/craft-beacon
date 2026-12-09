@@ -8,6 +8,7 @@ use anvildev\beacon\events\AfterResolveMetaEvent;
 use anvildev\beacon\events\DefineMetaEvent;
 use anvildev\beacon\events\DefineMetaTagsEvent;
 use anvildev\beacon\events\DefineSchemasEvent;
+use anvildev\beacon\helpers\AiChatLinks;
 use anvildev\beacon\helpers\AiUsagePolicy;
 use anvildev\beacon\helpers\Assets;
 use anvildev\beacon\helpers\HeadTags;
@@ -22,8 +23,10 @@ use anvildev\beacon\models\SchemaBundle;
 use anvildev\beacon\models\SchemaGraphHolder;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\Plugin;
+use anvildev\beacon\services\GeoMarkdownExportService;
 use Craft;
 use craft\base\Element;
+use craft\base\ElementInterface;
 use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\helpers\Json;
@@ -504,6 +507,89 @@ class BeaconVariable
         return $trimmed;
     }
 
+    /**
+     * The public URL of an element's Markdown export, or null when Beacon does
+     * not export it. Defaults to the element of the current page.
+     *
+     * @since 1.9.0
+     */
+    public function markdownUrl(?ElementInterface $element = null): ?string
+    {
+        $element ??= $this->matchedElement();
+
+        return $element !== null && Plugin::$plugin !== null
+            ? Plugin::$plugin->geoMarkdownExport->markdownUrl($element)
+            : null;
+    }
+
+    /**
+     * The element of the current page, or null (no element, or no web request).
+     */
+    private function matchedElement(): ?ElementInterface
+    {
+        if (Craft::$app === null || Craft::$app->getRequest()->getIsConsoleRequest()) {
+            return null;
+        }
+        $element = Craft::$app->getUrlManager()->getMatchedElement();
+
+        return $element instanceof ElementInterface ? $element : null;
+    }
+
+    /**
+     * A link that opens an AI chat assistant with a prompt to read the element's
+     * Markdown export. Returns null when the element has no Markdown export.
+     *
+     * @param string $provider One of the handles in {@see AiChatLinks::PROVIDERS}.
+     * @param ElementInterface|null $element Defaults to the element of the current page.
+     * @param string|null $prompt Replaces the default prompt. `{url}` marks the
+     *   place of the Markdown URL; without it, the URL goes at the end.
+     * @throws \InvalidArgumentException if the provider is not known.
+     * @since 1.9.0
+     */
+    public function aiChatUrl(string $provider, ?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        $provider = AiChatLinks::assertProvider($provider);
+        $element ??= $this->matchedElement();
+        $markdownUrl = $this->markdownUrl($element);
+        if ($element === null || $markdownUrl === null) {
+            return null;
+        }
+        // The prompt is in the language of the element's site, not of the current request.
+        $template = $prompt ?? Craft::t('beacon', 'aiChat.prompt', [], $element->getSite()->language);
+
+        return AiChatLinks::url($provider, AiChatLinks::prompt($template, $markdownUrl));
+    }
+
+    /**
+     * {@see aiChatUrl()} for ChatGPT.
+     *
+     * @since 1.9.0
+     */
+    public function chatGptUrl(?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        return $this->aiChatUrl('chatgpt', $element, $prompt);
+    }
+
+    /**
+     * {@see aiChatUrl()} for Claude.
+     *
+     * @since 1.9.0
+     */
+    public function claudeUrl(?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        return $this->aiChatUrl('claude', $element, $prompt);
+    }
+
+    /**
+     * {@see aiChatUrl()} for Perplexity.
+     *
+     * @since 1.9.0
+     */
+    public function perplexityUrl(?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        return $this->aiChatUrl('perplexity', $element, $prompt);
+    }
+
     public function authors(): AuthorQuery
     {
         return AuthorElement::find();
@@ -574,7 +660,7 @@ class BeaconVariable
      */
     public static function isHomepageEntryUri(string $uri): bool
     {
-        return trim($uri, '/') === '' || $uri === '__home__';
+        return GeoMarkdownExportService::isHomepageUri($uri);
     }
 
     /**
