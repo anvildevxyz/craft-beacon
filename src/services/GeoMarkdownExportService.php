@@ -36,7 +36,10 @@ class GeoMarkdownExportService extends Component
      *
      * The export checks run before the store lookup. A settings change, such as
      * the section allowlist or GEO Markdown off, does not clear stored rows, so a
-     * row can outlive the export. Such a stale row is deleted, not served.
+     * row can outlive the export. Beacon does not serve such a stale row. It also
+     * does not delete it here, so that a request for a skipped element never writes.
+     * The checks read field values that the element already holds, so a store hit
+     * stays one query.
      */
     public function resolveMarkdown(ElementInterface $element): ?string
     {
@@ -46,9 +49,6 @@ class GeoMarkdownExportService extends Component
         $elementId = (int) $element->id;
 
         if ($this->isSkipped($element, $settings)) {
-            if ($elementId > 0) {
-                $store->clear($siteId, $elementId);
-            }
             return null;
         }
 

@@ -47,7 +47,7 @@ class StaleMarkdownStoreIntegrationTest extends TestCase
         $entry = $this->storedEntry('allowlist');
         Plugin::getInstance()->settings->get()->geoMarkdownSectionAllowlist = ['someOtherSection'];
 
-        $this->assertStaleRowIsDropped($entry);
+        $this->assertStaleRowIsNotServed($entry);
     }
 
     public function testAStoredRowIsNotServedWhenGeoMarkdownIsOff(): void
@@ -55,14 +55,14 @@ class StaleMarkdownStoreIntegrationTest extends TestCase
         $entry = $this->storedEntry('geo-off');
         Plugin::getInstance()->settings->get()->geoMarkdownEnabled = false;
 
-        $this->assertStaleRowIsDropped($entry);
+        $this->assertStaleRowIsNotServed($entry);
     }
 
     public function testAStoredRowIsNotServedForTheExcludeOverride(): void
     {
         $entry = $this->storedEntry('excluded', ['aiMarkdown' => ['enabled' => 'exclude']]);
 
-        $this->assertStaleRowIsDropped($entry);
+        $this->assertStaleRowIsNotServed($entry);
     }
 
     public function testTheExportByIdServesAStoredRowWhenGeoMarkdownIsOn(): void
@@ -96,10 +96,11 @@ class StaleMarkdownStoreIntegrationTest extends TestCase
         return $entry;
     }
 
-    private function assertStaleRowIsDropped(Entry $entry): void
+    private function assertStaleRowIsNotServed(Entry $entry): void
     {
         $this->assertNull(Plugin::getInstance()->geoMarkdownExport->resolveMarkdown($entry), 'the stale row is not served');
-        $this->assertNull($this->storedRow($entry), 'the stale row is deleted');
+        // A request never writes: the row stays until `beacon/markdown/clear`.
+        $this->assertNotNull($this->storedRow($entry), 'the request does not delete the row');
     }
 
     /**
