@@ -629,6 +629,8 @@ class BeaconVariable
      * route needs at least one URI character before `.md`; appending `.md` to
      * `https://example.com/` produces `https://example.com.md` — a different
      * domain entirely. Returns true for empty, `/`, or `'__home__'`.
+     *
+     * @deprecated in 1.9.0. Use {@see GeoMarkdownExportService::isHomepageUri()}.
      */
     public static function isHomepageEntryUri(string $uri): bool
     {

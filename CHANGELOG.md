@@ -8,15 +8,11 @@
 - `craft.beacon.markdownUrl(element?)` returns the URL of an element's Markdown export, or `null` when Beacon does not export the element. ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
 
 ### Changed
-- The `<link rel="alternate" type="text/markdown">` tag (and its `Link` header), the GEO provenance citations and the "GEO Markdown" preview target now use the same URL as `craft.beacon.markdownUrl()`. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
-  - The alternate URL comes from the entry URI, not from the SEO canonical override.
-  - When the `.md` suffix is off, and for the homepage, the alternate tag now points to `/geo/export?id=…`. Before, it did not show.
-  - Commerce product pages get the alternate tag when the Commerce Markdown export is on.
-  - The provenance citations list the Markdown export one time. Before, they listed `/geo/export?id=…` and `/{uri}.md`.
+- The `<link rel="alternate" type="text/markdown">` tag and `Link` header, the GEO provenance citations and the "GEO Markdown" preview target use the same URL as `craft.beacon.markdownUrl()`. The URL comes from the entry URI, not from the SEO canonical override. When the `.md` suffix is off, and on the homepage, the alternate tag now shows with `/geo/export?id=…`. Commerce product pages get the tag when the Commerce Markdown export is on. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
+- `BeaconVariable::isHomepageEntryUri()` is deprecated. Use `GeoMarkdownExportService::isHomepageUri()`.
 
 ### Fixed
-- Beacon no longer advertises a Markdown export that gives a 404. Before, the alternate tag, the provenance citations and the preview target showed for entries outside the section allowlist and for entries with the AI Markdown override "exclude". The citations also showed when GEO Markdown was off. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
-- On sites without pretty URLs, the alternate tag pointed to `index.php.md?p=…`. It now points to a valid URL. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
+- Beacon no longer advertises a Markdown export that gives a 404: for entries outside the section allowlist, for entries with the AI Markdown override "exclude", and in the citations when GEO Markdown is off. On sites without pretty URLs, the alternate tag no longer points to `index.php.md?p=…`. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
 - For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
 
 ## 1.8.2 — 2026-12-04
