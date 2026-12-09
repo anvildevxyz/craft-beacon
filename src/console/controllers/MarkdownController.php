@@ -129,6 +129,8 @@ class MarkdownController extends Controller
                 }
                 $markdown = $plugin->geoMarkdownExport->exportElement($element);
                 if ($markdown === null) {
+                    // Same as GenerateGeoMarkdownJob: a stored row of a skipped element is stale.
+                    $plugin->geoMarkdownStore->clear($siteId, (int) $elementId);
                     $totalSkipped++;
                     continue;
                 }

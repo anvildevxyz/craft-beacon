@@ -31,6 +31,10 @@ class GeoExportController extends Controller
     public function actionIndex(int $id): Response
     {
         Plugin::$plugin->geoExportThrottle->enforce('geo_export_route');
+        // resolveMarkdown() also checks this. The early exit skips the element query, the same as actionMd().
+        if (!Plugin::$plugin->settings->get()->geoMarkdownEnabled) {
+            throw new NotFoundHttpException();
+        }
         return $this->buildResponse($this->findExportable('id', $id));
     }
 

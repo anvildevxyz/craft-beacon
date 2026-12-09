@@ -33,12 +33,24 @@ class GeoMarkdownExportService extends Component
      * {@see \anvildev\beacon\web\GeoMarkdownNegotiator}, and
      * {@see \anvildev\beacon\services\WebMcpService} all use to serve an
      * element's Markdown from {@see GeoMarkdownStore}.
+     *
+     * The export checks run before the store lookup. A settings change, such as
+     * the section allowlist or GEO Markdown off, does not clear stored rows, so a
+     * row can outlive the export. Beacon does not serve such a stale row. It also
+     * does not delete it here, so that a request for a skipped element never writes.
+     * The checks read field values that the element already holds, so a store hit
+     * stays one query.
      */
     public function resolveMarkdown(ElementInterface $element): ?string
     {
+        $settings = Plugin::$plugin->settings->get();
         $store = Plugin::$plugin->geoMarkdownStore;
         $siteId = (int) $element->siteId;
         $elementId = (int) $element->id;
+
+        if ($this->isSkipped($element, $settings)) {
+            return null;
+        }
 
         $row = $store->find($siteId, $elementId);
         if ($row !== null && is_string($row['markdown']) && $row['markdown'] !== '') {
@@ -46,10 +58,7 @@ class GeoMarkdownExportService extends Component
             return $row['markdown'];
         }
 
-        $markdown = $this->exportElement($element);
-        if ($markdown === null) {
-            return null;
-        }
+        $markdown = $this->buildMarkdown($element, $settings);
         $store->put($siteId, $elementId, $markdown);
         return $markdown;
     }
@@ -63,12 +72,14 @@ class GeoMarkdownExportService extends Component
     public function exportElement(ElementInterface $element): ?string
     {
         $settings = Plugin::$plugin->settings->get();
-        $skipReason = $this->exportSkipReason($element, $settings);
-        if ($skipReason !== null) {
-            $this->logExportDebug('GEO export skipped: ' . $skipReason);
-            return null;
-        }
+        return $this->isSkipped($element, $settings) ? null : $this->buildMarkdown($element, $settings);
+    }
 
+    /**
+     * Builds the Markdown of an element that passed {@see exportSkipReason()}.
+     */
+    private function buildMarkdown(ElementInterface $element, Settings $settings): string
+    {
         $body = $settings->geoMarkdownFullPageRender
             ? $this->buildFromRenderedTemplate($element, $settings->geoMarkdownExcludedClasses)
             : $this->buildFromBodyField($element, $settings);
@@ -149,6 +160,19 @@ class GeoMarkdownExportService extends Component
     public static function isHomepageUri(string $uri): bool
     {
         return trim($uri, '/') === '' || $uri === '__home__';
+    }
+
+    /**
+     * Returns true, and writes the reason to the debug log, when Beacon does not export the element.
+     */
+    private function isSkipped(ElementInterface $element, Settings $settings): bool
+    {
+        $skipReason = $this->exportSkipReason($element, $settings);
+        if ($skipReason === null) {
+            return false;
+        }
+        $this->logExportDebug('GEO export skipped: ' . $skipReason);
+        return true;
     }
 
     /**

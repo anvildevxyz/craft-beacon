@@ -17,6 +17,7 @@
   - entries with the AI Markdown override "exclude",
   - the provenance citations when GEO Markdown is off.
 - On sites without pretty URLs, the alternate tag no longer points to `index.php.md?p=…`.
+- Beacon no longer serves stored Markdown for an element that it no longer exports. Before, Beacon still served a stored row after an operator removed the section from the allowlist or turned GEO Markdown off. `/geo/export?id=…` now gives 404 when GEO Markdown is off, the same as `/{uri}.md`. `craft beacon/markdown/generate --sync` now deletes the stored row of an element that it skips, the same as the queue job. ([#88](https://github.com/anvildevxyz/craft-beacon/issues/88))
 - For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
 
 ## 1.8.2 — 2026-12-04
