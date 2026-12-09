@@ -22,6 +22,8 @@ use yii\base\Component;
  */
 class GeoMarkdownStore extends Component
 {
+    private ?bool $hasSettingsHash = null;
+
     /**
      * Returns the cached row as an array, or null when absent.
      *
@@ -34,7 +36,8 @@ class GeoMarkdownStore extends Component
         }
 
         $row = (new Query())
-            ->select(['id', 'siteId', 'elementId', 'markdown', 'hash', 'settingsHash', 'dateGenerated'])
+            ->select(['id', 'siteId', 'elementId', 'markdown', 'hash', 'dateGenerated'])
+            ->addSelect($this->hasSettingsHash() ? ['settingsHash'] : [])
             ->from(['{{%beacon_geo_markdown}}'])
             ->where(['siteId' => $siteId, 'elementId' => $elementId])
             ->one();
@@ -49,7 +52,7 @@ class GeoMarkdownStore extends Component
             'elementId' => (int) $row['elementId'],
             'markdown' => is_string($row['markdown']) ? $row['markdown'] : null,
             'hash' => is_string($row['hash']) ? $row['hash'] : null,
-            'settingsHash' => is_string($row['settingsHash']) ? $row['settingsHash'] : null,
+            'settingsHash' => is_string($row['settingsHash'] ?? null) ? $row['settingsHash'] : null,
             'dateGenerated' => is_string($row['dateGenerated']) ? $row['dateGenerated'] : null,
         ];
     }
@@ -81,7 +84,9 @@ class GeoMarkdownStore extends Component
             $record->hash = $hash;
             $record->dateGenerated = $now;
         }
-        $record->settingsHash = Plugin::$plugin->geoMarkdownExport->settingsFingerprint($siteId);
+        if ($this->hasSettingsHash()) {
+            $record->settingsHash = Plugin::$plugin->geoMarkdownExport->settingsFingerprint($siteId);
+        }
         $record->dateRequested = $now;
         $record->dateUpdated = $now;
 
@@ -153,6 +158,15 @@ class GeoMarkdownStore extends Component
                 ->andWhere(['not', ['markdown' => null]])
                 ->column(),
         );
+    }
+
+    /**
+     * False after a deploy and before `craft up` adds the column (issue #90). The
+     * queue and the console keep running in that window, so the store must not fail.
+     */
+    public function hasSettingsHash(): bool
+    {
+        return $this->hasSettingsHash ??= Craft::$app->getDb()->columnExists('{{%beacon_geo_markdown}}', 'settingsHash');
     }
 
     private function tableExists(): bool

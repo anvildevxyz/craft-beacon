@@ -36,6 +36,7 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
 
     protected function _after(): void
     {
+        $this->setColumnFlag(null);
         $this->restoreGeoMarkdownSettings();
         $settings = Plugin::getInstance()->settings->get();
         foreach (get_object_vars($this->savedSettings) as $key => $value) {
@@ -77,6 +78,19 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
 
         $this->assertNotSame(self::STORED, $this->resolve($entry));
         $this->assertSame($this->fingerprint(), $this->storedRow($entry)['settingsHash'] ?? null);
+    }
+
+    public function testBeforeTheMigrationTheStoreWorksWithoutTheColumn(): void
+    {
+        // After a deploy and before `craft up`, the column does not exist yet.
+        $this->setColumnFlag(false);
+        $entry = $this->storedEntry('before-migration');
+
+        $row = $this->storedRow($entry);
+        $this->assertNotNull($row, 'the store writes without the column');
+        $this->assertNull($row['settingsHash'], 'the store does not read the column');
+        Plugin::getInstance()->settings->get()->geoMarkdownExcerptLength = 5;
+        $this->assertSame(self::STORED, $this->resolve($entry), 'without the column, the row is served as before');
     }
 
     /**
@@ -170,6 +184,12 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
         ob_end_clean();
 
         $this->assertSame($this->fingerprint(), $this->storedRow($entry)['settingsHash'] ?? null);
+    }
+
+    private function setColumnFlag(?bool $hasColumn): void
+    {
+        (new \ReflectionProperty(Plugin::getInstance()->geoMarkdownStore, 'hasSettingsHash'))
+            ->setValue(Plugin::getInstance()->geoMarkdownStore, $hasColumn);
     }
 
     private function storedEntry(string $slug): Entry
