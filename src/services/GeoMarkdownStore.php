@@ -3,6 +3,7 @@
 namespace anvildev\beacon\services;
 
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\Plugin;
 use anvildev\beacon\records\GeoMarkdownRecord;
 use Craft;
 use craft\db\Query;
@@ -54,10 +55,10 @@ class GeoMarkdownStore extends Component
     }
 
     /**
-     * @param string|null $settingsHash Fingerprint of the settings that built the Markdown,
-     * from {@see GeoMarkdownExportService::settingsFingerprint()}. A row without it is stale.
+     * Stores Markdown that the current settings built, with their fingerprint
+     * ({@see GeoMarkdownExportService::settingsFingerprint()}).
      */
-    public function put(int $siteId, int $elementId, string $markdown, ?string $settingsHash = null): void
+    public function put(int $siteId, int $elementId, string $markdown): void
     {
         if (!$this->tableExists()) {
             return;
@@ -80,7 +81,7 @@ class GeoMarkdownStore extends Component
             $record->hash = $hash;
             $record->dateGenerated = $now;
         }
-        $record->settingsHash = $settingsHash;
+        $record->settingsHash = Plugin::$plugin->geoMarkdownExport->settingsFingerprint($siteId);
         $record->dateRequested = $now;
         $record->dateUpdated = $now;
 

@@ -7,6 +7,7 @@ use anvildev\beacon\models\Settings;
 use anvildev\beacon\models\SitemapSettings;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\tests\_support\MarkdownEntryFixtures;
+use Craft;
 use craft\elements\Entry;
 use craft\test\TestCase;
 
@@ -22,31 +23,26 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
 
     private const STORED = "# Stored row\n";
 
-    /** @var array<string,mixed> */
-    private array $savedContentSettings = [];
-    /** @var array<string,mixed> */
-    private array $savedSiteFrontMatter = [];
+    private Settings $savedSettings;
+    private SitemapSettings $savedSitemap;
 
     protected function _before(): void
     {
         parent::_before();
+        $this->savedSettings = clone Plugin::getInstance()->settings->get();
+        $this->savedSitemap = $this->sitemapSettings();
         $this->enableGeoMarkdown();
-        $settings = Plugin::getInstance()->settings->get();
-        foreach (self::contentSettingKeys() as $key) {
-            $this->savedContentSettings[$key] = $settings->{$key};
-        }
-        $this->savedSiteFrontMatter = $this->sitemapSettings()->geoMarkdownFrontMatter;
     }
 
     protected function _after(): void
     {
+        $this->restoreGeoMarkdownSettings();
         $settings = Plugin::getInstance()->settings->get();
-        foreach ($this->savedContentSettings as $key => $value) {
+        foreach (get_object_vars($this->savedSettings) as $key => $value) {
             $settings->{$key} = $value;
         }
         // The cross-request cache is not part of the test transaction: save the original back.
-        $this->saveSiteFrontMatter($this->savedSiteFrontMatter);
-        $this->restoreGeoMarkdownSettings();
+        Plugin::getInstance()->siteSettings->saveSitemap($this->savedSitemap);
         parent::_after();
     }
 
@@ -68,57 +64,97 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
         $this->assertSame(Plugin::getInstance()->geoMarkdownExport->exportElement($entry), $rebuilt, 'the row is rebuilt with the current settings');
         $row = $this->storedRow($entry);
         $this->assertSame($rebuilt, $row['markdown'] ?? null, 'the rebuilt Markdown replaces the row');
-        $this->assertSame($this->fingerprint($entry), $row['settingsHash'] ?? null);
+        $this->assertSame($this->fingerprint(), $row['settingsHash'] ?? null);
     }
 
     public function testARowWithoutAFingerprintIsRebuilt(): void
     {
-        $entry = $this->createGuideEntry('legacy');
+        $entry = $this->storedEntry('legacy');
         // A row from before the migration has no settings hash.
-        Plugin::getInstance()->geoMarkdownStore->put((int) $entry->siteId, (int) $entry->id, self::STORED);
+        Craft::$app->getDb()->createCommand()
+            ->update('{{%beacon_geo_markdown}}', ['settingsHash' => null], ['elementId' => (int) $entry->id])
+            ->execute();
 
         $this->assertNotSame(self::STORED, $this->resolve($entry));
-        $this->assertSame($this->fingerprint($entry), $this->storedRow($entry)['settingsHash'] ?? null);
+        $this->assertSame($this->fingerprint(), $this->storedRow($entry)['settingsHash'] ?? null);
     }
 
     /**
-     * @dataProvider contentChanges
+     * @dataProvider contentSettingChanges
      */
-    public function testTheFingerprintChangesWithEachContentSetting(callable $change): void
+    public function testTheFingerprintChangesWithEachContentSetting(string $key, mixed $value): void
     {
-        $siteId = (int) \Craft::$app->getSites()->getPrimarySite()->id;
-        $before = Plugin::getInstance()->geoMarkdownExport->settingsFingerprint($siteId);
+        $before = $this->fingerprint();
 
-        $change(Plugin::getInstance()->settings->get(), $this);
+        Plugin::getInstance()->settings->get()->{$key} = $value;
 
-        $this->assertNotSame($before, Plugin::getInstance()->geoMarkdownExport->settingsFingerprint($siteId));
+        $this->assertNotSame($before, $this->fingerprint());
     }
 
     /**
-     * @return array<string,array{callable}>
+     * @return array<string,array{string,mixed}>
      */
-    public static function contentChanges(): array
+    public static function contentSettingChanges(): array
     {
         return [
-            'full page render' => [static fn(Settings $s) => $s->geoMarkdownFullPageRender = !$s->geoMarkdownFullPageRender],
-            'excluded classes' => [static fn(Settings $s) => $s->geoMarkdownExcludedClasses = [...$s->geoMarkdownExcludedClasses, 'beacon-test-class']],
-            'body field' => [static fn(Settings $s) => $s->geoMarkdownBodyFieldHandle = 'beaconTestBody'],
-            'excerpt length' => [static fn(Settings $s) => $s->geoMarkdownExcerptLength = 123],
-            'excerpt fallback' => [static fn(Settings $s) => $s->geoMarkdownExcerptFallbackToDescription = !$s->geoMarkdownExcerptFallbackToDescription],
-            'front matter defaults' => [static fn(Settings $s) => $s->geoMarkdownFrontMatterDefaults = ['beaconTest' => 'yes']],
-            'entry type defaults' => [static fn(Settings $s) => $s->entryTypeMetaDefaults = ['mdGuides' => ['default' => ['titleField' => 'title']]]],
-            'site section front matter' => [static fn(Settings $s, self $t) => $t->saveSiteFrontMatter(['mdGuides' => ['beaconTest' => 'yes']])],
+            'full page render' => ['geoMarkdownFullPageRender', false],
+            'excluded classes' => ['geoMarkdownExcludedClasses', ['beacon-test-class']],
+            'body field' => ['geoMarkdownBodyFieldHandle', 'beaconTestBody'],
+            'excerpt length' => ['geoMarkdownExcerptLength', 123],
+            'excerpt fallback' => ['geoMarkdownExcerptFallbackToDescription', false],
+            'front matter defaults' => ['geoMarkdownFrontMatterDefaults', ['beaconTest' => 'yes']],
+            'entry type defaults' => ['entryTypeMetaDefaults', ['mdGuides' => ['default' => ['titleField' => 'title']]]],
         ];
+    }
+
+    public function testTheFingerprintChangesWithTheSectionFrontMatterOfTheSite(): void
+    {
+        $before = $this->fingerprint();
+        $current = $this->sitemapSettings();
+
+        Plugin::getInstance()->siteSettings->saveSitemap(new SitemapSettings(
+            siteId: $current->siteId,
+            sections: $current->sections,
+            excludeSections: $current->excludeSections,
+            priority: $current->priority,
+            changefreq: $current->changefreq,
+            newsSections: $current->newsSections,
+            sectionSitemap: $current->sectionSitemap,
+            geoMarkdownFrontMatter: ['mdGuides' => ['beaconTest' => 'yes']],
+        ));
+
+        $this->assertNotSame($before, $this->fingerprint());
+    }
+
+    /**
+     * Guards the input list of the fingerprint: a new `geoMarkdown*` setting must be
+     * sorted into the content settings (with a case above) or the other settings.
+     */
+    public function testEachGeoMarkdownSettingIsSortedIntoTheFingerprintOrNot(): void
+    {
+        $content = array_column(self::contentSettingChanges(), 0);
+        $notContent = [
+            'geoMarkdownEnabled', 'geoMarkdownMdSuffixEnabled', 'geoMarkdownSectionAllowlist',
+            'geoMarkdownAutoServeBots', 'geoMarkdownNegotiateAcceptHeader',
+        ];
+        $all = array_values(array_filter(
+            array_keys(get_object_vars(new Settings())),
+            static fn(string $key): bool => str_starts_with($key, 'geoMarkdown'),
+        ));
+
+        $this->assertEqualsCanonicalizing($all, array_values(array_filter(
+            [...$content, ...$notContent],
+            static fn(string $key): bool => str_starts_with($key, 'geoMarkdown'),
+        )));
     }
 
     public function testTheFingerprintIgnoresSettingsThatDoNotShapeTheMarkdown(): void
     {
-        $siteId = (int) \Craft::$app->getSites()->getPrimarySite()->id;
-        $before = Plugin::getInstance()->geoMarkdownExport->settingsFingerprint($siteId);
+        $before = $this->fingerprint();
 
         Plugin::getInstance()->settings->get()->geoMarkdownMdSuffixEnabled = false;
 
-        $this->assertSame($before, Plugin::getInstance()->geoMarkdownExport->settingsFingerprint($siteId));
+        $this->assertSame($before, $this->fingerprint());
     }
 
     public function testSyncGenerateStoresTheFingerprint(): void
@@ -133,42 +169,13 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
         $controller->actionGenerate();
         ob_end_clean();
 
-        $this->assertSame($this->fingerprint($entry), $this->storedRow($entry)['settingsHash'] ?? null);
-    }
-
-    /**
-     * @param array<string, array<string,scalar|null>> $frontMatter
-     */
-    public function saveSiteFrontMatter(array $frontMatter): void
-    {
-        $s = $this->sitemapSettings();
-        Plugin::getInstance()->siteSettings->saveSitemap(new SitemapSettings(
-            $s->siteId, $s->sections, $s->excludeSections, $s->priority, $s->changefreq,
-            $s->newsSections, $s->sectionSitemap, $frontMatter,
-        ));
-    }
-
-    private function sitemapSettings(): SitemapSettings
-    {
-        return Plugin::getInstance()->siteSettings->getSitemap((int) \Craft::$app->getSites()->getPrimarySite()->id);
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function contentSettingKeys(): array
-    {
-        return [
-            'geoMarkdownFullPageRender', 'geoMarkdownExcludedClasses', 'geoMarkdownBodyFieldHandle',
-            'geoMarkdownExcerptLength', 'geoMarkdownExcerptFallbackToDescription',
-            'geoMarkdownFrontMatterDefaults', 'entryTypeMetaDefaults',
-        ];
+        $this->assertSame($this->fingerprint(), $this->storedRow($entry)['settingsHash'] ?? null);
     }
 
     private function storedEntry(string $slug): Entry
     {
         $entry = $this->createGuideEntry($slug);
-        Plugin::getInstance()->geoMarkdownExport->storeMarkdown((int) $entry->siteId, (int) $entry->id, self::STORED);
+        Plugin::getInstance()->geoMarkdownStore->put((int) $entry->siteId, (int) $entry->id, self::STORED);
         return $entry;
     }
 
@@ -177,9 +184,19 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
         return Plugin::getInstance()->geoMarkdownExport->resolveMarkdown($entry);
     }
 
-    private function fingerprint(Entry $entry): string
+    private function fingerprint(): string
     {
-        return Plugin::getInstance()->geoMarkdownExport->settingsFingerprint((int) $entry->siteId);
+        return Plugin::getInstance()->geoMarkdownExport->settingsFingerprint($this->primarySiteId());
+    }
+
+    private function sitemapSettings(): SitemapSettings
+    {
+        return Plugin::getInstance()->siteSettings->getSitemap($this->primarySiteId());
+    }
+
+    private function primarySiteId(): int
+    {
+        return (int) Craft::$app->getSites()->getPrimarySite()->id;
     }
 
     /**

@@ -182,7 +182,7 @@ For high-traffic exports, Beacon caches generated Markdown in `{{%beacon_geo_mar
 
 Beacon runs the export checks before it reads the table. If a settings change stops the export of an element, Beacon does not serve its stored row. Examples are the section allowlist and GEO Markdown off. The row stays in the table until you run `php craft beacon/markdown/clear`.
 
-Each row records a fingerprint of the settings that built it: the Beacon version, the GEO Markdown content settings and the section front matter of the site. When the fingerprint changes, Beacon rebuilds the row on the next request. This also applies to values from `config/beacon.php`. A template change does not change the fingerprint. After a template change with `geoMarkdownFullPageRender` on, run `php craft beacon/markdown/clear`.
+Each row records a fingerprint of what built it: the Beacon version, the GEO Markdown content settings (also from `config/beacon.php`), the section front matter and the site URL. When the fingerprint changes, Beacon rebuilds the row on the next request. To rebuild ahead of traffic, for example after an update, run `php craft beacon/markdown/generate`. A template change does not change the fingerprint: with `geoMarkdownFullPageRender` on, run `php craft beacon/markdown/clear` after it.
 
 If `geoMarkdownFullPageRender = true`, generation does a full Twig render. Plan budgets accordingly — eager warm of a 10k-entry site takes minutes.
 

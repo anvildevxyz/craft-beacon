@@ -109,7 +109,7 @@ class StaleMarkdownStoreIntegrationTest extends TestCase
     {
         $entry = $this->createGuideEntry($slug, $seoValue);
         // Saving the entry clears its row, so store the row after the save.
-        Plugin::getInstance()->geoMarkdownExport->storeMarkdown((int) $entry->siteId, (int) $entry->id, self::STORED);
+        Plugin::getInstance()->geoMarkdownStore->put((int) $entry->siteId, (int) $entry->id, self::STORED);
         $this->assertNotNull($this->storedRow($entry), 'the row is stored');
         return $entry;
     }

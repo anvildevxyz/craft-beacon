@@ -54,29 +54,21 @@ class GeoMarkdownExportService extends Component
         }
 
         // A row that other settings built is stale: rebuild it and write it through.
-        $fingerprint = $this->settingsFingerprint($siteId);
         $row = $store->find($siteId, $elementId);
-        if ($row !== null && is_string($row['markdown']) && $row['markdown'] !== '' && $row['settingsHash'] === $fingerprint) {
+        if ($row !== null && is_string($row['markdown']) && $row['markdown'] !== '' && $row['settingsHash'] === $this->settingsFingerprint($siteId)) {
             $store->touchRequested($siteId, $elementId);
             return $row['markdown'];
         }
 
         $markdown = $this->buildMarkdown($element, $settings);
-        $store->put($siteId, $elementId, $markdown, $fingerprint);
+        $store->put($siteId, $elementId, $markdown);
         return $markdown;
     }
 
     /**
-     * Stores Markdown that {@see exportElement()} built, with the current settings fingerprint.
-     */
-    public function storeMarkdown(int $siteId, int $elementId, string $markdown): void
-    {
-        Plugin::$plugin->geoMarkdownStore->put($siteId, $elementId, $markdown, $this->settingsFingerprint($siteId));
-    }
-
-    /**
      * Fingerprint of everything outside the element that changes its built Markdown:
-     * the Beacon version, the content settings and the section front matter of the site.
+     * the Beacon version, the content settings, the section front matter of the site,
+     * and the URL config behind the `canonical` front matter.
      * A stored row with another fingerprint is stale. Settings can come from
      * `config/beacon.php`, so this is checked on read, not on a settings save.
      * Template changes with `geoMarkdownFullPageRender` are not part of it.
@@ -94,6 +86,10 @@ class GeoMarkdownExportService extends Component
             $settings->geoMarkdownFrontMatterDefaults,
             $settings->entryTypeMetaDefaults,
             Plugin::$plugin->siteSettings->getSitemap($siteId)->geoMarkdownFrontMatter,
+            // Not UrlHelper::siteUrl(): it adds the preview token in preview requests.
+            Craft::$app->getSites()->getSiteById($siteId)?->getBaseUrl(),
+            Craft::$app->getConfig()->getGeneral()->omitScriptNameInUrls,
+            Craft::$app->getConfig()->getGeneral()->usePathInfo,
         ]));
     }
 
