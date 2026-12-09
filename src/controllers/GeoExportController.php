@@ -31,6 +31,9 @@ class GeoExportController extends Controller
     public function actionIndex(int $id): Response
     {
         Plugin::$plugin->geoExportThrottle->enforce('geo_export_route');
+        if (!Plugin::$plugin->settings->get()->geoMarkdownEnabled) {
+            throw new NotFoundHttpException();
+        }
         return $this->buildResponse($this->findExportable('id', $id));
     }
 

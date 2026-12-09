@@ -180,6 +180,8 @@ For high-traffic exports, Beacon caches generated Markdown in `{{%beacon_geo_mar
 - **Lazy:** First request generates + writes through. Subsequent reads hit the cache. Element save invalidates.
 - **Eager:** Run `php craft beacon/cache/regenerate-all` after a deploy. Warms llms.txt + sitemaps + the Markdown table.
 
+Beacon runs the export checks before it reads the table. If a settings change stops the export of an element, Beacon does not serve its stored row and deletes it on the next request. Examples are the section allowlist and GEO Markdown off.
+
 If `geoMarkdownFullPageRender = true`, generation does a full Twig render. Plan budgets accordingly — eager warm of a 10k-entry site takes minutes.
 
 ## Phase 5 — Editorial governance
