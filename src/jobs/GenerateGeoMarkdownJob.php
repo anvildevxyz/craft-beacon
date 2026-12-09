@@ -37,7 +37,7 @@ class GenerateGeoMarkdownJob extends BaseJob
             return;
         }
 
-        Plugin::$plugin->geoMarkdownStore->put($this->siteId, $this->elementId, $markdown);
+        Plugin::$plugin->geoMarkdownExport->storeMarkdown($this->siteId, $this->elementId, $markdown);
         Craft::info(
             sprintf('GEO export pre-generated for elementId=%d siteId=%d', $this->elementId, $this->siteId),
             'beacon',

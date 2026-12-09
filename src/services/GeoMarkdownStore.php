@@ -24,7 +24,7 @@ class GeoMarkdownStore extends Component
     /**
      * Returns the cached row as an array, or null when absent.
      *
-     * @return array{id:int,siteId:int,elementId:int,markdown:?string,hash:?string,dateGenerated:?string}|null
+     * @return array{id:int,siteId:int,elementId:int,markdown:?string,hash:?string,settingsHash:?string,dateGenerated:?string}|null
      */
     public function find(int $siteId, int $elementId): ?array
     {
@@ -33,7 +33,7 @@ class GeoMarkdownStore extends Component
         }
 
         $row = (new Query())
-            ->select(['id', 'siteId', 'elementId', 'markdown', 'hash', 'dateGenerated'])
+            ->select(['id', 'siteId', 'elementId', 'markdown', 'hash', 'settingsHash', 'dateGenerated'])
             ->from(['{{%beacon_geo_markdown}}'])
             ->where(['siteId' => $siteId, 'elementId' => $elementId])
             ->one();
@@ -48,11 +48,16 @@ class GeoMarkdownStore extends Component
             'elementId' => (int) $row['elementId'],
             'markdown' => is_string($row['markdown']) ? $row['markdown'] : null,
             'hash' => is_string($row['hash']) ? $row['hash'] : null,
+            'settingsHash' => is_string($row['settingsHash']) ? $row['settingsHash'] : null,
             'dateGenerated' => is_string($row['dateGenerated']) ? $row['dateGenerated'] : null,
         ];
     }
 
-    public function put(int $siteId, int $elementId, string $markdown): void
+    /**
+     * @param string|null $settingsHash Fingerprint of the settings that built the Markdown,
+     * from {@see GeoMarkdownExportService::settingsFingerprint()}. A row without it is stale.
+     */
+    public function put(int $siteId, int $elementId, string $markdown, ?string $settingsHash = null): void
     {
         if (!$this->tableExists()) {
             return;
@@ -75,6 +80,7 @@ class GeoMarkdownStore extends Component
             $record->hash = $hash;
             $record->dateGenerated = $now;
         }
+        $record->settingsHash = $settingsHash;
         $record->dateRequested = $now;
         $record->dateUpdated = $now;
 

@@ -134,7 +134,7 @@ class MarkdownController extends Controller
                     $totalSkipped++;
                     continue;
                 }
-                $plugin->geoMarkdownStore->put($siteId, (int) $elementId, $markdown);
+                $plugin->geoMarkdownExport->storeMarkdown($siteId, (int) $elementId, $markdown);
                 $totalGenerated++;
             }
         }
