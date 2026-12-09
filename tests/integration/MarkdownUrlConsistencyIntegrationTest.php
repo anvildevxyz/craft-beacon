@@ -103,6 +103,19 @@ class MarkdownUrlConsistencyIntegrationTest extends TestCase
         $this->assertSame([UrlHelper::siteUrl('guides/with-draft.md')], $this->previewUrlsFor($draft));
     }
 
+    public function testInLivePreviewADraftGetsTheUrlOfItsLiveEntryEverywhere(): void
+    {
+        $entry = $this->createGuideEntry('previewed');
+        $draft = Craft::$app->getDrafts()->createDraft($entry, Craft::$app->getUsers()->getUserById(1)?->id);
+        $expected = UrlHelper::siteUrl('guides/previewed.md');
+        // Craft's PreviewController sets this before it matches the draft by its URI.
+        $draft->previewing = true;
+
+        $this->assertSame($expected, $this->alternateFor($draft));
+        $this->assertContains($expected, $this->citationsFor($draft));
+        $this->assertSame('https://claude.ai/new?q=' . rawurlencode("Read {$expected} and summarize it."), (new BeaconVariable())->claudeUrl($draft));
+    }
+
     public function testADisabledEntryGetsNoPreviewTarget(): void
     {
         $this->assertSame([], $this->previewUrlsFor($this->createGuideEntry('disabled', enabled: false)));

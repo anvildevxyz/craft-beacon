@@ -634,6 +634,10 @@ class BeaconVariable
      */
     public static function isHomepageEntryUri(string $uri): bool
     {
+        Craft::$app?->getDeprecator()->log(
+            'BeaconVariable::isHomepageEntryUri()',
+            '`BeaconVariable::isHomepageEntryUri()` is deprecated. Use `GeoMarkdownExportService::isHomepageUri()` instead.',
+        );
         return GeoMarkdownExportService::isHomepageUri($uri);
     }
 

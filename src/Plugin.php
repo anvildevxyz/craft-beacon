@@ -1093,9 +1093,8 @@ class Plugin extends BasePlugin
                 if (!$entry instanceof Entry) {
                     return;
                 }
-                // A draft previews the export of its live entry: the export routes serve
-                // only live entries, so an entry that is not live gets no target.
-                $url = self::$plugin->geoMarkdownExport->markdownUrl($entry->getCanonical());
+                // A draft previews the export of its live entry (see markdownUrl()).
+                $url = self::$plugin->geoMarkdownExport->markdownUrl($entry);
                 if ($url === null) {
                     return;
                 }
