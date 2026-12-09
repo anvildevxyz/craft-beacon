@@ -39,7 +39,7 @@ Renders and returns the complete SEO `<head>` block as safe HTML. Output include
 | `<title>` | Always |
 | `<link rel="canonical">` | When a canonical URL is resolved |
 | `<link rel="alternate" hreflang="…">` | Multi-site hreflang enabled (one per propagated locale + `x-default`) |
-| `<link rel="alternate" type="text/markdown">` | GEO Markdown discovery link enabled |
+| `<link rel="alternate" type="text/markdown">` | Beacon serves a Markdown export for the page. The URL is the same as `craft.beacon.markdownUrl()`. |
 | `<link rel="prev">` / `<link rel="next">` | `setPagination()` called with page info |
 | `<meta name="description">` | When a description is resolved |
 | `<meta name="robots">` | When robots directives are set |
@@ -417,7 +417,7 @@ Returns the public URL of the element's Markdown export. Without an argument, it
   - The element is not an entry or a Commerce product.
   - The section is not in the Markdown section allowlist, and the AI Markdown override is not "include".
   - The AI Markdown override is "exclude".
-- The URL comes from the element's URI. The `<link rel="alternate" type="text/markdown">` tag in `head()` comes from the SEO canonical URL. If an entry has a canonical override, the two URLs can be different.
+- The URL comes from the element's URI, not from the SEO canonical override. The `<link rel="alternate" type="text/markdown">` tag in `head()`, the GEO provenance citations and the "GEO Markdown" preview target use the same URL.
 
 ```twig
 {% set markdownUrl = craft.beacon.markdownUrl() %}

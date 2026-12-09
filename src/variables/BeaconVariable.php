@@ -213,47 +213,19 @@ class BeaconVariable
 
     /**
      * Compute the `<link rel="alternate" type="text/markdown">` URL for the
-     * current entry, or null when the discovery tag should be suppressed.
+     * current page, or null when the discovery tag should be suppressed.
      *
-     * Source URL is, in order:
-     *  1. `$meta->canonical` when explicitly set on the entry's SEO field
-     *  2. the entry's own public URL (`$element->getUrl()`)
-     *
-     * Suppressed when: the feature is off, the entry is noindex, the matched
-     * element isn't an Entry, or neither URL source resolves.
+     * The URL is {@see GeoMarkdownExportService::markdownUrl()}, so the tag only
+     * advertises a Markdown export that Beacon serves. The resolved meta can also
+     * suppress it: a `noindex` set from Twig hides the tag.
      */
     private function resolveMarkdownAlternateUrl(SeoMeta $meta): ?string
     {
-        if (Plugin::$plugin === null || Craft::$app === null) {
-            return null;
-        }
-        $settings = Plugin::$plugin->settings->get();
-        if (!$settings->geoMarkdownEnabled || !$settings->geoMarkdownMdSuffixEnabled) {
-            return null;
-        }
         if (in_array('noindex', $meta->robots, true)) {
             return null;
         }
-        $element = Craft::$app->getUrlManager()->getMatchedElement();
-        if (!$element instanceof Entry) {
-            return null;
-        }
-        if (self::isHomepageEntryUri(is_string($element->uri) ? $element->uri : '')) {
-            return null;
-        }
 
-        $sourceUrl = (is_string($meta->canonical) && $meta->canonical !== '')
-            ? $meta->canonical
-            : $element->getUrl();
-        if (!is_string($sourceUrl) || $sourceUrl === '') {
-            return null;
-        }
-
-        $base = rtrim($sourceUrl, '/');
-        $qPos = strpos($base, '?');
-        return $qPos === false
-            ? $base . '.md'
-            : substr($base, 0, $qPos) . '.md' . substr($base, $qPos);
+        return $this->markdownUrl();
     }
 
     /**
@@ -1283,10 +1255,11 @@ class BeaconVariable
             $canonical,
             $siteUrl . '/llms.txt',
             $siteUrl . '/llms-full.txt',
-            $siteUrl . '/geo/export?id=' . (int) $entry->id,
         ];
-        if ($settings->geoMarkdownMdSuffixEnabled && is_string($entry->uri) && $entry->uri !== '') {
-            $citations[] = $siteUrl . '/' . ltrim($entry->uri, '/') . '.md';
+        // Cite the Markdown export only when Beacon serves it.
+        $markdownUrl = Plugin::$plugin->geoMarkdownExport->markdownUrl($entry);
+        if ($markdownUrl !== null) {
+            $citations[] = $markdownUrl;
         }
         // A Single section has no feed (see FeedService::sectionExists()); citing
         // one would point crawlers at a route that 404s.
