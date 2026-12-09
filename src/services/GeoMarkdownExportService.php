@@ -45,11 +45,8 @@ class GeoMarkdownExportService extends Component
         $siteId = (int) $element->siteId;
         $elementId = (int) $element->id;
 
-        $skipReason = $this->exportSkipReason($element, $settings);
-        if ($skipReason !== null) {
-            $this->logExportDebug('GEO export skipped: ' . $skipReason);
-            // Delete only when a row exists, so a 404 request does not write.
-            if ($elementId > 0 && $store->find($siteId, $elementId) !== null) {
+        if ($this->isSkipped($element, $settings)) {
+            if ($elementId > 0) {
                 $store->clear($siteId, $elementId);
             }
             return null;
@@ -75,13 +72,7 @@ class GeoMarkdownExportService extends Component
     public function exportElement(ElementInterface $element): ?string
     {
         $settings = Plugin::$plugin->settings->get();
-        $skipReason = $this->exportSkipReason($element, $settings);
-        if ($skipReason !== null) {
-            $this->logExportDebug('GEO export skipped: ' . $skipReason);
-            return null;
-        }
-
-        return $this->buildMarkdown($element, $settings);
+        return $this->isSkipped($element, $settings) ? null : $this->buildMarkdown($element, $settings);
     }
 
     /**
@@ -169,6 +160,19 @@ class GeoMarkdownExportService extends Component
     public static function isHomepageUri(string $uri): bool
     {
         return trim($uri, '/') === '' || $uri === '__home__';
+    }
+
+    /**
+     * Returns true, and writes the reason to the debug log, when Beacon does not export the element.
+     */
+    private function isSkipped(ElementInterface $element, Settings $settings): bool
+    {
+        $skipReason = $this->exportSkipReason($element, $settings);
+        if ($skipReason === null) {
+            return false;
+        }
+        $this->logExportDebug('GEO export skipped: ' . $skipReason);
+        return true;
     }
 
     /**

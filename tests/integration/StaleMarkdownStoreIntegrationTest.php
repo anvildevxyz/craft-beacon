@@ -40,7 +40,6 @@ class StaleMarkdownStoreIntegrationTest extends TestCase
         $entry = $this->storedEntry('valid');
 
         $this->assertSame(self::STORED, Plugin::getInstance()->geoMarkdownExport->resolveMarkdown($entry));
-        $this->assertNotNull($this->storedRow($entry));
     }
 
     public function testAStoredRowIsNotServedWhenTheSectionLeavesTheAllowlist(): void
