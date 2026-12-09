@@ -4,6 +4,11 @@
 
 ### Added
 - `Plugin::EVENT_REGISTER_SITEMAPS` lets another plugin or module register a standalone sitemap. Beacon serves it at `sitemap-{handle}.xml`, with its own document. Beacon does not merge its entries into `sitemap.xml`. Each sitemap can have a `Sitemap:` line in `robots.txt` and an entry in the `sitemap.xml` index. `EVENT_REGISTER_SITEMAP_URLS` does not change. See [Recipe 11](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/EXTENSIBILITY_COOKBOOK.md#recipe-11-register-a-standalone-sitemap). ([#62](https://github.com/anvildevxyz/craft-beacon/issues/62))
+- Twig functions for "Ask AI about this page" links: `craft.beacon.aiChatUrl(provider, element?, prompt?)`, with `chatGptUrl()`, `claudeUrl()` and `perplexityUrl()`. Each link opens the assistant with a prompt to read the page's Markdown export. The default prompt is in the language of the element's site. See [Twig API](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/TWIG_API.md#markdown-export-and-ai-chat-links). ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
+- `craft.beacon.markdownUrl(element?)` returns the URL of an element's Markdown export, or `null` when Beacon does not export the element. ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
+
+### Fixed
+- For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
 
 ## 1.8.2 — 2026-12-04
 
