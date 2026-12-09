@@ -7,7 +7,16 @@
 - Twig functions for "Ask AI about this page" links: `craft.beacon.aiChatUrl(provider, element?, prompt?)`, with `chatGptUrl()`, `claudeUrl()` and `perplexityUrl()`. Each link opens the assistant with a prompt to read the page's Markdown export. The default prompt is in the language of the element's site. See [Twig API](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/TWIG_API.md#markdown-export-and-ai-chat-links). ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
 - `craft.beacon.markdownUrl(element?)` returns the URL of an element's Markdown export, or `null` when Beacon does not export the element. ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
 
+### Changed
+- The `<link rel="alternate" type="text/markdown">` tag and `Link` header, the GEO provenance citations and the "GEO Markdown" preview target use the same URL as `craft.beacon.markdownUrl()`. The URL comes from the entry URI, not from the SEO canonical override. When the `.md` suffix is off, and on the homepage, the alternate tag now shows with `/geo/export?id=…`. Commerce product pages get the tag when the Commerce Markdown export is on. In Live Preview, a draft gets the URL of its live entry. The `rel="describedby"` link to `llms.txt` still shows only with the alternate tag. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
+- `BeaconVariable::isHomepageEntryUri()` is deprecated. Use `GeoMarkdownExportService::isHomepageUri()`.
+
 ### Fixed
+- Beacon no longer advertises a Markdown export that gives a 404. This applies to: ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
+  - entries outside the section allowlist,
+  - entries with the AI Markdown override "exclude",
+  - the provenance citations when GEO Markdown is off.
+- On sites without pretty URLs, the alternate tag no longer points to `index.php.md?p=…`.
 - For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
 
 ## 1.8.2 — 2026-12-04

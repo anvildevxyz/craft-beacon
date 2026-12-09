@@ -205,7 +205,7 @@ match the page so language signals stay consistent.
 | `geoMarkdownEnabled` | `true` | Master switch for the `/geo/export` endpoint and `.md` suffix route. |
 | `geoMarkdownFullPageRender` | `true` | **Config-file only** (`config/beacon.php`). When `true`, renders the entry's Twig template and HTML→Markdown converts. When `false`, pulls Markdown from `geoMarkdownBodyFieldHandle`. |
 | `geoMarkdownNegotiateAcceptHeader` | `true` | Serve Markdown when the request `Accept: text/markdown`. |
-| `geoMarkdownMdSuffixEnabled` | `true` | Register `GET /<uri>.md` routes. |
+| `geoMarkdownMdSuffixEnabled` | `true` | Register `GET /<uri>.md` routes. When off, the Markdown URLs that Beacon advertises use `/geo/export?id=…`. |
 | `geoMarkdownAutoServeBots` | `true` | Serve Markdown automatically to known AI bots. |
 | `geoMarkdownSectionAllowlist` | `[]` | **Config-file only** (`config/beacon.php`). List of section handles. Empty = all sections allowed. |
 | `geoMarkdownExcerptLength` | `null` | **Config-file only** (`config/beacon.php`). Optional character cap on the exported Markdown body (word-boundary cut, ellipsis). `null` = export the full content. |

@@ -106,6 +106,10 @@ class GeoMarkdownExportService extends Component
      */
     public function markdownUrl(ElementInterface $element): ?string
     {
+        // A draft or revision (Live Preview, preview tokens) gets the URL of its live
+        // element: the export routes serve only live elements. An unpublished draft
+        // is its own canonical element, so it gets null.
+        $element = $element->getCanonical();
         $settings = Plugin::$plugin->settings->get();
         if (!self::isServedByExportRoutes($element)
             || $this->exportSkipReason($element, $settings) !== null

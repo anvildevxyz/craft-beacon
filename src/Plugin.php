@@ -1093,24 +1093,14 @@ class Plugin extends BasePlugin
                 if (!$entry instanceof Entry) {
                     return;
                 }
-                $settings = self::$plugin->settings->get();
-                if (!$settings->geoMarkdownEnabled) {
-                    return;
-                }
-                $handle = $entry->getSection()?->handle ?? '';
-                if ($settings->geoMarkdownSectionAllowlist !== [] && !in_array($handle, $settings->geoMarkdownSectionAllowlist, true)) {
-                    return;
-                }
-                $url = $entry->getUrl();
-                if (!is_string($url) || $url === '') {
+                // A draft previews the export of its live entry (see markdownUrl()).
+                $url = self::$plugin->geoMarkdownExport->markdownUrl($entry);
+                if ($url === null) {
                     return;
                 }
                 $event->previewTargets[] = [
                     'label' => Craft::t('beacon', 'plugin.geo.markdown'),
-                    // The homepage has no `.md` URL: `https://example.com.md` is a different domain.
-                    'url' => $settings->geoMarkdownMdSuffixEnabled && !GeoMarkdownExportService::isHomepageUri((string) $entry->uri)
-                        ? rtrim($url, '/') . '.md'
-                        : '/geo/export?id=' . (int) $entry->id,
+                    'url' => $url,
                 ];
             }
         );

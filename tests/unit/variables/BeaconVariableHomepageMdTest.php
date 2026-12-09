@@ -6,9 +6,10 @@ use anvildev\beacon\variables\BeaconVariable;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Regression: homepage-style entries (URI '', '/', or '__home__') must not
- * produce a `<link rel="alternate" type="text/markdown">` pointing at
- * `https://example.com.md` (the Moldova TLD, not your site).
+ * The deprecated `BeaconVariable::isHomepageEntryUri()` keeps its behavior:
+ * homepage-style URIs ('', '/', '__home__') get no `.md` URL, because
+ * `https://example.com.md` is a different domain. `GeoMarkdownExportService::markdownUrl()`
+ * uses `/geo/export?id=…` for them.
  */
 class BeaconVariableHomepageMdTest extends TestCase
 {
