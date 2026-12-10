@@ -3,10 +3,10 @@
 namespace anvildev\beacon\widgets;
 
 use anvildev\beacon\integrations\CommerceIntegration;
+use anvildev\beacon\jobs\GenerateGeoMarkdownJob;
 use anvildev\beacon\Plugin;
 use Craft;
 use craft\base\Widget;
-use craft\db\Query;
 
 /**
  * @phpstan-type MarkdownCoverageSectionRow array{handle: string, total: int, generated: int}
@@ -44,13 +44,18 @@ final class MarkdownCoverageWidget extends Widget
     {
         $this->registerBeaconCpAsset();
         $siteId = Craft::$app->getSites()->getCurrentSite()->id;
+        $data = Craft::$app->getCache()->getOrSet(
+            "beacon.markdownCoverage:$siteId",
+            fn() => $this->loadData($siteId),
+            // The counts load every live element, so a cache miss is not cheap.
+            300,
+        );
+        if ($data['enabled']) {
+            // One cheap COUNT on the shared queue, so it is always current.
+            $data['queueDepth'] = GenerateGeoMarkdownJob::queuedCount();
+        }
         return Craft::$app->getView()->renderTemplate('beacon/_widgets/markdown-coverage', [
-            'data' => Craft::$app->getCache()->getOrSet(
-                "beacon.markdownCoverage:$siteId",
-                fn() => $this->loadData($siteId),
-                // The counts load every live element, so a cache miss is not cheap.
-                300,
-            ),
+            'data' => $data,
         ]);
     }
 
@@ -105,10 +110,7 @@ final class MarkdownCoverageWidget extends Widget
             'totalGenerated' => $totalGenerated,
             'coveragePercent' => $totalEligible > 0 ? intdiv($totalGenerated * 100, $totalEligible) : 0,
             'lastGenerated' => $generatedDates !== [] ? max($generatedDates) : null,
-            'queueDepth' => (int) (new Query())
-                ->from(['{{%queue}}'])
-                ->where(['like', 'description', 'Generating GEO Markdown'])
-                ->count(),
+            'queueDepth' => 0, // Set outside the cache, in getBodyHtml().
             'bySection' => array_values($rows),
         ];
     }
