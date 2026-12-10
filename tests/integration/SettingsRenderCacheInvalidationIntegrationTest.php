@@ -5,10 +5,9 @@ namespace anvildev\beacon\tests\integration;
 use anvildev\beacon\enums\RenderCacheType;
 use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
-use anvildev\beacon\records\SettingsRecord;
+use anvildev\beacon\tests\_support\SettingsCacheReset;
 use Craft;
 use craft\test\TestCase;
-use ReflectionObject;
 
 /**
  * Issue #93: a save of the global settings clears the render cache of each
@@ -18,6 +17,7 @@ use ReflectionObject;
  */
 class SettingsRenderCacheInvalidationIntegrationTest extends TestCase
 {
+    use SettingsCacheReset;
     private Settings $saved;
     private int $siteId;
 
@@ -44,8 +44,7 @@ class SettingsRenderCacheInvalidationIntegrationTest extends TestCase
 
     public function testASaveWithoutChangesKeepsEveryCachedOutput(): void
     {
-        $this->saveSettings(static function(Settings $s): void {
-        });
+        $this->saveSettings(null);
 
         $this->assertCached([RenderCacheType::LlmsTxt, RenderCacheType::Schemamap, RenderCacheType::Sitemap]);
     }
@@ -82,12 +81,14 @@ class SettingsRenderCacheInvalidationIntegrationTest extends TestCase
         ];
     }
 
-    private function saveSettings(callable $change): void
+    private function saveSettings(?callable $change): void
     {
         // Load the stored values first, so the change is compared with the database.
         $this->clearSettingsCache();
         $settings = clone Plugin::getInstance()->settings->get();
-        $change($settings);
+        if ($change !== null) {
+            $change($settings);
+        }
         Plugin::getInstance()->settings->save($settings);
     }
 
@@ -106,12 +107,4 @@ class SettingsRenderCacheInvalidationIntegrationTest extends TestCase
         $this->assertNull(Plugin::getInstance()->renderCache->get($this->siteId, $type), $type->value . ' is cleared');
     }
 
-    private function clearSettingsCache(): void
-    {
-        SettingsRecord::invalidateCacheTag();
-        $settingsService = Plugin::getInstance()->settings;
-        $cached = (new ReflectionObject($settingsService))->getProperty('cached');
-        $cached->setAccessible(true);
-        $cached->setValue($settingsService, null);
-    }
 }

@@ -11,8 +11,8 @@ use anvildev\beacon\fields\BeaconSeoField;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
-use anvildev\beacon\records\SettingsRecord;
 use anvildev\beacon\variables\BeaconVariable;
+use anvildev\beacon\tests\_support\SettingsCacheReset;
 use Craft;
 use craft\base\FieldInterface;
 use craft\elements\Asset;
@@ -40,6 +40,7 @@ use ReflectionObject;
  */
 class EntryTypeMetaMappingIntegrationTest extends TestCase
 {
+    use SettingsCacheReset;
     /** 1×1 transparent PNG. */
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
@@ -451,18 +452,6 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->clearSettingsCache();
     }
 
-    /**
-     * Drops both settings caches: the service's per-request copy and the
-     * cross-request RecordCache entry, which the DB rollback does not reach.
-     */
-    private function clearSettingsCache(): void
-    {
-        SettingsRecord::invalidateCacheTag();
-        $settingsService = Plugin::getInstance()->settings;
-        $cached = (new ReflectionObject($settingsService))->getProperty('cached');
-        $cached->setAccessible(true);
-        $cached->setValue($settingsService, null);
-    }
 
     private function resolveFor(Entry $entry): SeoMeta
     {

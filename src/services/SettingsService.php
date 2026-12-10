@@ -21,13 +21,6 @@ class SettingsService extends Component
     private ?Settings $cached = null;
 
     /**
-     * Power-user knobs that admins set via `config/beacon.php` rather than
-     * the CP. Lookups follow: config-file value > DB value > Settings model
-     * default. Listed here so the layering is auditable in one place.
-     *
-     * @var list<string>
-     */
-    /**
      * Global settings that render-cached outputs read, and the output that reads each.
      *
      * @var array<string, RenderCacheType>
@@ -41,6 +34,13 @@ class SettingsService extends Component
         'socialProfiles' => RenderCacheType::Schemamap,
     ];
 
+    /**
+     * Power-user knobs that admins set via `config/beacon.php` rather than
+     * the CP. Lookups follow: config-file value > DB value > Settings model
+     * default. Listed here so the layering is auditable in one place.
+     *
+     * @var list<string>
+     */
     private const CONFIG_FILE_OVERRIDES = [
         'botLogRetentionDays',
         'metaCacheDuration',
@@ -421,6 +421,7 @@ class SettingsService extends Component
     {
         $types = [];
         foreach (self::RENDER_CACHE_INPUTS as $attribute => $type) {
+            // entryTypeMetaDefaults is missing before m261202_000001 runs.
             if ($record->hasAttribute($attribute) && $record->isAttributeChanged($attribute, false)) {
                 $types[$type->value] = $type;
             }
