@@ -152,6 +152,33 @@ class GeoMarkdownExportService extends Component
      *
      * @since 1.9.0
      */
+    /**
+     * The live elements of a site that Beacon exports as Markdown, keyed by their
+     * section handle (or the Commerce products scope). The same rule as the
+     * export routes: an element is exported when markdownUrl() gives a URL.
+     *
+     * @return iterable<string, ElementInterface>
+     */
+    public function exportedElements(int $siteId): iterable
+    {
+        foreach (Entry::find()->siteId($siteId)->status(Entry::STATUS_LIVE)->uri(':notempty:')->each(500) as $entry) {
+            /** @var Entry $entry */
+            if ($this->markdownUrl($entry) !== null) {
+                yield $this->sectionHandle($entry->getSection()) => $entry;
+            }
+        }
+        if (!CommerceIntegration::isMarkdownEligible()) {
+            return;
+        }
+        /** @phpstan-ignore-next-line — Commerce is an optional dependency */
+        $productClass = \craft\commerce\elements\Product::class;
+        foreach ($productClass::find()->siteId($siteId)->status($productClass::STATUS_LIVE)->each(500) as $product) {
+            if ($this->markdownUrl($product) !== null) {
+                yield CommerceIntegration::SCOPE => $product;
+            }
+        }
+    }
+
     public function markdownUrl(ElementInterface $element): ?string
     {
         // A draft or revision (Live Preview, preview tokens) gets the URL of its live

@@ -139,13 +139,13 @@ class GeoMarkdownStore extends Component
     }
 
     /**
-     * The rows that Beacon serves for the given site: rows with Markdown that the
-     * current settings built (issue #91). A row with another settings fingerprint
-     * waits for a rebuild. Before `craft up` adds the column, every row counts.
+     * The generation dates of the rows with Markdown that the given settings
+     * fingerprint built (issue #91). A row with another fingerprint waits for a
+     * rebuild. Before `craft up` adds the column, every row counts.
      *
-     * @return array<int, ?string> Element ID => dateGenerated
+     * @return array<int, string> Element ID => dateGenerated
      */
-    public function currentRowDates(int $siteId): array
+    public function currentRowDates(int $siteId, string $settingsFingerprint): array
     {
         if (!$this->tableExists()) {
             return [];
@@ -155,16 +155,13 @@ class GeoMarkdownStore extends Component
             ->select(['elementId', 'dateGenerated'])
             ->from(['{{%beacon_geo_markdown}}'])
             ->where(['siteId' => $siteId])
-            ->andWhere(['not', ['markdown' => null]]);
+            // resolveMarkdown() does not serve an empty body either.
+            ->andWhere(['not', ['markdown' => null]])
+            ->andWhere(['not', ['markdown' => '']]);
         if ($this->hasSettingsHash()) {
-            $query->andWhere(['settingsHash' => Plugin::$plugin->geoMarkdownExport->settingsFingerprint($siteId)]);
+            $query->andWhere(['settingsHash' => $settingsFingerprint]);
         }
-
-        $dates = [];
-        foreach ($query->all() as $row) {
-            $dates[(int) $row['elementId']] = is_string($row['dateGenerated']) ? $row['dateGenerated'] : null;
-        }
-        return $dates;
+        return array_map(strval(...), $query->pairs());
     }
 
     /**

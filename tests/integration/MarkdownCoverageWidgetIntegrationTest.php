@@ -8,7 +8,7 @@ use anvildev\beacon\widgets\MarkdownCoverageWidget;
 use Craft;
 use craft\elements\Entry;
 use craft\test\TestCase;
-use ReflectionObject;
+use ReflectionMethod;
 
 /**
  * Issue #91: the coverage widget counts the elements that Beacon exports, and
@@ -67,6 +67,17 @@ class MarkdownCoverageWidgetIntegrationTest extends TestCase
         $this->assertSame('2026-01-03 10:00:00', $data['lastGenerated'], 'stale rows and rows of skipped entries do not count');
     }
 
+    public function testARowWithAnEmptyBodyDoesNotCountAsGenerated(): void
+    {
+        $entry = $this->createGuideEntry('empty-body');
+        $this->storeRow($entry, '2026-01-03 10:00:00');
+        Craft::$app->getDb()->createCommand()
+            ->update('{{%beacon_geo_markdown}}', ['markdown' => ''], ['elementId' => (int) $entry->id])
+            ->execute();
+
+        $this->assertSame(['handle' => 'mdGuides', 'total' => 1, 'generated' => 0], $this->row('mdGuides'));
+    }
+
     public function testAnAllowlistedSectionWithoutEntriesIsListed(): void
     {
         $this->createGuideSection();
@@ -93,12 +104,7 @@ class MarkdownCoverageWidgetIntegrationTest extends TestCase
      */
     private function row(string $handle, ?array $data = null): ?array
     {
-        foreach (($data ?? $this->loadData())['bySection'] as $row) {
-            if ($row['handle'] === $handle) {
-                return $row;
-            }
-        }
-        return null;
+        return array_column(($data ?? $this->loadData())['bySection'], null, 'handle')[$handle] ?? null;
     }
 
     /**
@@ -106,9 +112,7 @@ class MarkdownCoverageWidgetIntegrationTest extends TestCase
      */
     private function loadData(): array
     {
-        $widget = new MarkdownCoverageWidget();
-        $method = (new ReflectionObject($widget))->getMethod('loadData');
-        $method->setAccessible(true);
-        return $method->invoke($widget, (int) Craft::$app->getSites()->getPrimarySite()->id);
+        return (new ReflectionMethod(MarkdownCoverageWidget::class, 'loadData'))
+            ->invoke(new MarkdownCoverageWidget(), (int) Craft::$app->getSites()->getPrimarySite()->id);
     }
 }
