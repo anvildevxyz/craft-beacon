@@ -1,6 +1,6 @@
 # Changelog — Beacon
 
-## Unreleased
+## 1.9.0 — 2026-12-10
 
 ### Added
 - `Plugin::EVENT_REGISTER_SITEMAPS` lets another plugin or module register a standalone sitemap. Beacon serves it at `sitemap-{handle}.xml`, with its own document. Beacon does not merge its entries into `sitemap.xml`. Each sitemap can have a `Sitemap:` line in `robots.txt` and an entry in the `sitemap.xml` index. `EVENT_REGISTER_SITEMAP_URLS` does not change. See [Recipe 11](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/EXTENSIBILITY_COOKBOOK.md#recipe-11-register-a-standalone-sitemap). ([#62](https://github.com/anvildevxyz/craft-beacon/issues/62))
@@ -21,11 +21,15 @@
 - Stored GEO Markdown no longer keeps old content after a setting that shapes the Markdown changes, for example the excerpt length or full-page render. Each stored row now records a fingerprint of these settings, the section front matter, the site URL and the Beacon version. Beacon rebuilds a row with another fingerprint on the next request. Run `craft up` for the new column. After the update, Beacon rebuilds each existing row one time; to do this ahead of traffic, run `craft beacon/markdown/generate`. ([#90](https://github.com/anvildevxyz/craft-beacon/issues/90))
 - `llms.txt` no longer keeps old page descriptions after a change to the entry type defaults. A save of the plugin settings now clears the `llms.txt` render cache when these defaults change. ([#93](https://github.com/anvildevxyz/craft-beacon/issues/93))
 - A save of the plugin settings now also clears the schemamap cache when an identity setting changes, for example the organization name or the social profiles. Before, the schemamap was out of date for up to 30 minutes. ([#93](https://github.com/anvildevxyz/craft-beacon/issues/93))
-- Note: a CDN can still serve its copy of `llms.txt` or `schemamap.json` for up to 30 minutes (`max-age=1800`). To update it at once, purge the `beacon-llms` or `beacon-schemamap` cache tag.
-- The "Queue depth" of the "GEO Markdown coverage" widget now counts the Markdown jobs in every language. Before, it showed 0 when the jobs were pushed in a language other than English. The Markdown and AI visibility jobs now store their description as a message key, and the CP queue shows it in the language of each user. The count no longer includes failed jobs, and it is no longer cached. Jobs that are already in the queue when you update do not count. ([#97](https://github.com/anvildevxyz/craft-beacon/issues/97))
-- `craft beacon/markdown/generate` now also builds the entries outside the section allowlist whose AI Markdown override is "include". Before, these entries got Markdown only on their first request. `--section` still limits the command to that section, and `--limit` counts these entries too. To find these entries, the command loads the live entries outside the allowlist, so a run on a large site takes longer. ([#96](https://github.com/anvildevxyz/craft-beacon/issues/96))
 - The "GEO Markdown coverage" widget now uses the same rule as the Markdown export. It no longer counts entries that Beacon does not export, for example noindex entries or entries with the AI Markdown override "exclude". It now counts entries with the override "include" outside the allowlist, and Commerce products. Only the rows that Beacon serves count as generated: a row with an old settings fingerprint waits for a rebuild. ([#91](https://github.com/anvildevxyz/craft-beacon/issues/91))
+- `craft beacon/markdown/generate` now also builds the entries outside the section allowlist whose AI Markdown override is "include". Before, these entries got Markdown only on their first request. `--section` still limits the command to that section, and `--limit` counts these entries too. To find these entries, the command loads the live entries outside the allowlist, so a run on a large site takes longer. ([#96](https://github.com/anvildevxyz/craft-beacon/issues/96))
+- The "Queue depth" of the "GEO Markdown coverage" widget now counts the Markdown jobs in every language. Before, it showed 0 when the jobs were pushed in a language other than English. The Markdown and AI visibility jobs now store their description as a message key, and the CP queue shows it in the language of each user. The count no longer includes failed jobs, and it is no longer cached. Jobs that are already in the queue when you update do not count. ([#97](https://github.com/anvildevxyz/craft-beacon/issues/97))
 - For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
+
+### Upgrade notes
+- This release adds a database column. Run `php craft up` after you update, or apply the pending migration from the control panel. After the update, Beacon rebuilds each stored GEO Markdown row one time, on its next request. To do this ahead of traffic, run `php craft beacon/markdown/generate`.
+- A CDN can still serve its copy of `llms.txt` or `schemamap.json` for up to 30 minutes (`max-age=1800`). To update it at once, purge the `beacon-llms` or `beacon-schemamap` cache tag.
+- Jobs that are already in the queue when you update do not count in the "Queue depth" of the coverage widget until they run.
 
 ## 1.8.2 — 2026-12-04
 
