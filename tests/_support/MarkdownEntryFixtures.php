@@ -2,6 +2,7 @@
 
 namespace anvildev\beacon\tests\_support;
 
+use anvildev\beacon\console\controllers\MarkdownController;
 use anvildev\beacon\fields\BeaconSeoField;
 use anvildev\beacon\Plugin;
 use Craft;
@@ -108,5 +109,31 @@ trait MarkdownEntryFixtures
         $this->assertTrue($entries->saveSection($section), 'save section: ' . json_encode($section->getErrors()));
 
         return $section;
+    }
+
+    /**
+     * Runs `beacon/markdown/generate --sync` and drops its output.
+     */
+    private function runGenerate(?string $section = null, ?int $limit = null, string $type = 'entries'): void
+    {
+        $controller = new MarkdownController('markdown', Plugin::getInstance());
+        $controller->sync = true;
+        $controller->type = $type;
+        $controller->section = $section;
+        $controller->limit = $limit;
+        ob_start();
+        try {
+            $controller->actionGenerate();
+        } finally {
+            ob_end_clean();
+        }
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    private function storedRow(Entry $entry): ?array
+    {
+        return Plugin::getInstance()->geoMarkdownStore->find((int) $entry->siteId, (int) $entry->id);
     }
 }
