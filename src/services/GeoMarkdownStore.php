@@ -139,25 +139,32 @@ class GeoMarkdownStore extends Component
     }
 
     /**
-     * IDs that have a pre-generated row in this table for the given site.
+     * The rows that Beacon serves for the given site: rows with Markdown that the
+     * current settings built (issue #91). A row with another settings fingerprint
+     * waits for a rebuild. Before `craft up` adds the column, every row counts.
      *
-     * @return list<int>
+     * @return array<int, ?string> Element ID => dateGenerated
      */
-    public function existingElementIds(int $siteId): array
+    public function currentRowDates(int $siteId): array
     {
         if (!$this->tableExists()) {
             return [];
         }
 
-        return array_map(
-            intval(...),
-            (new Query())
-                ->select(['elementId'])
-                ->from(['{{%beacon_geo_markdown}}'])
-                ->where(['siteId' => $siteId])
-                ->andWhere(['not', ['markdown' => null]])
-                ->column(),
-        );
+        $query = (new Query())
+            ->select(['elementId', 'dateGenerated'])
+            ->from(['{{%beacon_geo_markdown}}'])
+            ->where(['siteId' => $siteId])
+            ->andWhere(['not', ['markdown' => null]]);
+        if ($this->hasSettingsHash()) {
+            $query->andWhere(['settingsHash' => Plugin::$plugin->geoMarkdownExport->settingsFingerprint($siteId)]);
+        }
+
+        $dates = [];
+        foreach ($query->all() as $row) {
+            $dates[(int) $row['elementId']] = is_string($row['dateGenerated']) ? $row['dateGenerated'] : null;
+        }
+        return $dates;
     }
 
     /**
