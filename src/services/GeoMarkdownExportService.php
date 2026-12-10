@@ -146,18 +146,12 @@ class GeoMarkdownExportService extends Component
     }
 
     /**
-     * The public URL of the element's Markdown export (an entry, or a Commerce
-     * product), or null when Beacon does not serve one. With the `.md` suffix setting on, this is `/{uri}.md`;
-     * otherwise (and for the homepage) it is `/geo/export?id=…`.
-     *
-     * @since 1.9.0
-     */
-    /**
      * The live elements of a site that Beacon exports as Markdown, keyed by their
      * section handle (or the Commerce products scope). The same rule as the
      * export routes: an element is exported when markdownUrl() gives a URL.
      *
      * @return iterable<string, ElementInterface>
+     * @since 1.9.0
      */
     public function exportedElements(int $siteId): iterable
     {
@@ -179,12 +173,14 @@ class GeoMarkdownExportService extends Component
      * section handle. Entries of the excluded sections are not loaded, for
      * example to find only the "include" overrides outside the allowlist.
      *
-     * @param list<string> $excludeSections Section handles
+     * @param list<string> $excludeSections Section handles; placeholder handles are ignored
      * @return iterable<string, Entry>
+     * @since 1.9.0
      */
     public function exportedEntries(int $siteId, array $excludeSections = []): iterable
     {
         $query = Entry::find()->siteId($siteId)->status(Entry::STATUS_LIVE)->uri(':notempty:');
+        $excludeSections = array_filter($excludeSections, static fn(string $handle) => !CommerceIntegration::isPlaceholderHandle($handle));
         if ($excludeSections !== []) {
             $query->section(['not', ...$excludeSections]);
         }
@@ -196,6 +192,13 @@ class GeoMarkdownExportService extends Component
         }
     }
 
+    /**
+     * The public URL of the element's Markdown export (an entry, or a Commerce
+     * product), or null when Beacon does not serve one. With the `.md` suffix setting on, this is `/{uri}.md`;
+     * otherwise (and for the homepage) it is `/geo/export?id=…`.
+     *
+     * @since 1.9.0
+     */
     public function markdownUrl(ElementInterface $element): ?string
     {
         // A draft or revision (Live Preview, preview tokens) gets the URL of its live

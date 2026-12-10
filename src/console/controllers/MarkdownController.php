@@ -95,9 +95,8 @@ class MarkdownController extends Controller
 
                 // Issue #96: Beacon also exports entries outside the allowlist
                 // whose AI Markdown override is "include".
-                if ($sectionFilter === null && $allowlist !== []) {
-                    $sections = array_values(array_filter($allowlist, static fn(string $h) => !CommerceIntegration::isPlaceholderHandle($h)));
-                    foreach ($plugin->geoMarkdownExport->exportedEntries($siteId, $sections) as $entry) {
+                if ($sectionFilter === null && $allowlist !== [] && ($limit === null || count($elementIds) < $limit)) {
+                    foreach ($plugin->geoMarkdownExport->exportedEntries($siteId, $allowlist) as $entry) {
                         if ($limit !== null && count($elementIds) >= $limit) {
                             break;
                         }
