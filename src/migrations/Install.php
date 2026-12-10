@@ -430,6 +430,7 @@ class Install extends Migration
             'elementId' => $this->integer()->notNull(),
             'markdown' => $this->longText(),
             'hash' => $this->string(64),
+            'settingsHash' => $this->string(64),
             'dateGenerated' => $this->dateTime(),
             'dateRequested' => $this->dateTime(),
             'dateCreated' => $this->dateTime()->notNull(),

@@ -10,6 +10,7 @@ use craft\db\ActiveRecord;
  * @property int $elementId
  * @property string|null $markdown
  * @property string|null $hash
+ * @property string|null $settingsHash
  * @property string|null $dateGenerated
  * @property string|null $dateRequested
  * @property string $dateCreated

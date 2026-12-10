@@ -14,6 +14,7 @@ use anvildev\beacon\services\markdown\HtmlChromeStripper;
 use Craft;
 use craft\base\ElementInterface;
 use craft\elements\Entry;
+use craft\helpers\Json;
 use craft\helpers\UrlHelper;
 use craft\models\Section;
 use yii\base\Component;
@@ -52,8 +53,13 @@ class GeoMarkdownExportService extends Component
             return null;
         }
 
+        // A row that other settings built is stale: rebuild it and write it through.
         $row = $store->find($siteId, $elementId);
-        if ($row !== null && is_string($row['markdown']) && $row['markdown'] !== '') {
+        if (
+            $row !== null && is_string($row['markdown']) && $row['markdown'] !== ''
+            // Before `craft up` adds the column, serve the row as before.
+            && (!$store->hasSettingsHash() || $row['settingsHash'] === $this->settingsFingerprint($siteId))
+        ) {
             $store->touchRequested($siteId, $elementId);
             return $row['markdown'];
         }
@@ -61,6 +67,37 @@ class GeoMarkdownExportService extends Component
         $markdown = $this->buildMarkdown($element, $settings);
         $store->put($siteId, $elementId, $markdown);
         return $markdown;
+    }
+
+    /**
+     * Fingerprint of everything outside the element that changes its built Markdown:
+     * the Beacon version, the content settings, the section front matter of the site,
+     * the URL config behind the `canonical` front matter, and the token estimator.
+     * A stored row with another fingerprint is stale. Settings can come from
+     * `config/beacon.php`, so this is checked on read, not on a settings save.
+     * Template changes with `geoMarkdownFullPageRender` are not part of it.
+     */
+    public function settingsFingerprint(int $siteId): string
+    {
+        $settings = Plugin::$plugin->settings->get();
+        return hash('sha256', Json::encode([
+            Plugin::$plugin->getVersion(),
+            $settings->geoMarkdownFullPageRender,
+            $settings->geoMarkdownExcludedClasses,
+            $settings->geoMarkdownBodyFieldHandle,
+            $settings->geoMarkdownExcerptLength,
+            $settings->geoMarkdownExcerptFallbackToDescription,
+            $settings->geoMarkdownFrontMatterDefaults,
+            $settings->entryTypeMetaDefaults,
+            Plugin::$plugin->siteSettings->getSitemap($siteId)->geoMarkdownFrontMatter,
+            // The unparsed value: `@web` parses differently in the console and on the web.
+            // Not UrlHelper::siteUrl(), which adds the preview token in preview requests.
+            Craft::$app->getSites()->getSiteById($siteId)?->getBaseUrl(false),
+            Craft::$app->getConfig()->getGeneral()->omitScriptNameInUrls,
+            Craft::$app->getConfig()->getGeneral()->usePathInfo,
+            // Writes the `tokens` front matter; config can replace the component.
+            get_class(Plugin::$plugin->tokenEstimator),
+        ]));
     }
 
     /**

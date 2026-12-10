@@ -3,6 +3,7 @@
 namespace anvildev\beacon\services;
 
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\Plugin;
 use anvildev\beacon\records\GeoMarkdownRecord;
 use Craft;
 use craft\db\Query;
@@ -21,10 +22,12 @@ use yii\base\Component;
  */
 class GeoMarkdownStore extends Component
 {
+    private ?bool $hasSettingsHash = null;
+
     /**
      * Returns the cached row as an array, or null when absent.
      *
-     * @return array{id:int,siteId:int,elementId:int,markdown:?string,hash:?string,dateGenerated:?string}|null
+     * @return array{id:int,siteId:int,elementId:int,markdown:?string,hash:?string,settingsHash:?string,dateGenerated:?string}|null
      */
     public function find(int $siteId, int $elementId): ?array
     {
@@ -34,6 +37,7 @@ class GeoMarkdownStore extends Component
 
         $row = (new Query())
             ->select(['id', 'siteId', 'elementId', 'markdown', 'hash', 'dateGenerated'])
+            ->addSelect($this->hasSettingsHash() ? ['settingsHash'] : [])
             ->from(['{{%beacon_geo_markdown}}'])
             ->where(['siteId' => $siteId, 'elementId' => $elementId])
             ->one();
@@ -48,10 +52,15 @@ class GeoMarkdownStore extends Component
             'elementId' => (int) $row['elementId'],
             'markdown' => is_string($row['markdown']) ? $row['markdown'] : null,
             'hash' => is_string($row['hash']) ? $row['hash'] : null,
+            'settingsHash' => is_string($row['settingsHash'] ?? null) ? $row['settingsHash'] : null,
             'dateGenerated' => is_string($row['dateGenerated']) ? $row['dateGenerated'] : null,
         ];
     }
 
+    /**
+     * Stores Markdown that the current settings built, with their fingerprint
+     * ({@see GeoMarkdownExportService::settingsFingerprint()}).
+     */
     public function put(int $siteId, int $elementId, string $markdown): void
     {
         if (!$this->tableExists()) {
@@ -74,6 +83,9 @@ class GeoMarkdownStore extends Component
             $record->markdown = $markdown;
             $record->hash = $hash;
             $record->dateGenerated = $now;
+        }
+        if ($this->hasSettingsHash()) {
+            $record->settingsHash = Plugin::$plugin->geoMarkdownExport->settingsFingerprint($siteId);
         }
         $record->dateRequested = $now;
         $record->dateUpdated = $now;
@@ -146,6 +158,15 @@ class GeoMarkdownStore extends Component
                 ->andWhere(['not', ['markdown' => null]])
                 ->column(),
         );
+    }
+
+    /**
+     * False after a deploy and before `craft up` adds the column (issue #90). The
+     * queue and the console keep running in that window, so the store must not fail.
+     */
+    public function hasSettingsHash(): bool
+    {
+        return $this->hasSettingsHash ??= Craft::$app->getDb()->columnExists('{{%beacon_geo_markdown}}', 'settingsHash');
     }
 
     private function tableExists(): bool
