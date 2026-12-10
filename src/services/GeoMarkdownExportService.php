@@ -161,12 +161,7 @@ class GeoMarkdownExportService extends Component
      */
     public function exportedElements(int $siteId): iterable
     {
-        foreach (Entry::find()->siteId($siteId)->status(Entry::STATUS_LIVE)->uri(':notempty:')->each(500) as $entry) {
-            /** @var Entry $entry */
-            if ($this->markdownUrl($entry) !== null) {
-                yield $this->sectionHandle($entry->getSection()) => $entry;
-            }
-        }
+        yield from $this->exportedEntries($siteId);
         if (!CommerceIntegration::isMarkdownEligible()) {
             return;
         }
@@ -175,6 +170,28 @@ class GeoMarkdownExportService extends Component
         foreach ($productClass::find()->siteId($siteId)->status($productClass::STATUS_LIVE)->each(500) as $product) {
             if ($this->markdownUrl($product) !== null) {
                 yield CommerceIntegration::SCOPE => $product;
+            }
+        }
+    }
+
+    /**
+     * The live entries of a site that Beacon exports as Markdown, keyed by their
+     * section handle. Entries of the excluded sections are not loaded, for
+     * example to find only the "include" overrides outside the allowlist.
+     *
+     * @param list<string> $excludeSections Section handles
+     * @return iterable<string, Entry>
+     */
+    public function exportedEntries(int $siteId, array $excludeSections = []): iterable
+    {
+        $query = Entry::find()->siteId($siteId)->status(Entry::STATUS_LIVE)->uri(':notempty:');
+        if ($excludeSections !== []) {
+            $query->section(['not', ...$excludeSections]);
+        }
+        foreach ($query->each(500) as $entry) {
+            /** @var Entry $entry */
+            if ($this->markdownUrl($entry) !== null) {
+                yield $this->sectionHandle($entry->getSection()) => $entry;
             }
         }
     }
