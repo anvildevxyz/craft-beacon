@@ -139,25 +139,29 @@ class GeoMarkdownStore extends Component
     }
 
     /**
-     * IDs that have a pre-generated row in this table for the given site.
+     * The generation dates of the rows with Markdown that the given settings
+     * fingerprint built (issue #91). A row with another fingerprint waits for a
+     * rebuild. Before `craft up` adds the column, every row counts.
      *
-     * @return list<int>
+     * @return array<int, string> Element ID => dateGenerated
      */
-    public function existingElementIds(int $siteId): array
+    public function currentRowDates(int $siteId, string $settingsFingerprint): array
     {
         if (!$this->tableExists()) {
             return [];
         }
 
-        return array_map(
-            intval(...),
-            (new Query())
-                ->select(['elementId'])
-                ->from(['{{%beacon_geo_markdown}}'])
-                ->where(['siteId' => $siteId])
-                ->andWhere(['not', ['markdown' => null]])
-                ->column(),
-        );
+        $query = (new Query())
+            ->select(['elementId', 'dateGenerated'])
+            ->from(['{{%beacon_geo_markdown}}'])
+            ->where(['siteId' => $siteId])
+            // resolveMarkdown() does not serve an empty body either.
+            ->andWhere(['not', ['markdown' => null]])
+            ->andWhere(['not', ['markdown' => '']]);
+        if ($this->hasSettingsHash()) {
+            $query->andWhere(['settingsHash' => $settingsFingerprint]);
+        }
+        return array_map(strval(...), $query->pairs());
     }
 
     /**

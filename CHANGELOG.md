@@ -22,6 +22,7 @@
 - `llms.txt` no longer keeps old page descriptions after a change to the entry type defaults. A save of the plugin settings now clears the `llms.txt` render cache when these defaults change. ([#93](https://github.com/anvildevxyz/craft-beacon/issues/93))
 - A save of the plugin settings now also clears the schemamap cache when an identity setting changes, for example the organization name or the social profiles. Before, the schemamap was out of date for up to 30 minutes. ([#93](https://github.com/anvildevxyz/craft-beacon/issues/93))
 - Note: a CDN can still serve its copy of `llms.txt` or `schemamap.json` for up to 30 minutes (`max-age=1800`). To update it at once, purge the `beacon-llms` or `beacon-schemamap` cache tag.
+- The "GEO Markdown coverage" widget now uses the same rule as the Markdown export. It no longer counts entries that Beacon does not export, for example noindex entries or entries with the AI Markdown override "exclude". It now counts entries with the override "include" outside the allowlist, and Commerce products. Only the rows that Beacon serves count as generated: a row with an old settings fingerprint waits for a rebuild. ([#91](https://github.com/anvildevxyz/craft-beacon/issues/91))
 - For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
 
 ## 1.8.2 — 2026-12-04
