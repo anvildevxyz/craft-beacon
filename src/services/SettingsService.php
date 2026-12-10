@@ -11,6 +11,7 @@ use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
 use anvildev\beacon\records\SettingsRecord;
 use Craft;
+use Throwable;
 use yii\base\Component;
 
 /**
@@ -405,15 +406,20 @@ class SettingsService extends Component
         $record->save(false);
 
         $this->cached = $settings;
+        // Best effort, like the cache writes: the settings are already saved.
         foreach ($changedOutputs as $type) {
-            Plugin::$plugin?->renderCache->flush(null, $type);
+            try {
+                Plugin::$plugin?->renderCache->flush(null, $type);
+            } catch (Throwable $e) {
+                Craft::warning('Beacon: render cache flush failed after a settings save: ' . $e->getMessage(), 'beacon');
+            }
         }
     }
 
     /**
      * The render-cached outputs that read a changed setting (issue #93). Other
-     * outputs read per-site settings, whose saves invalidate them. The comparison is
-     * loose, because the database returns IDs as strings.
+     * outputs read per-site settings, whose saves invalidate them. The values are
+     * compared as strings, because the database returns IDs as strings.
      *
      * @return list<RenderCacheType>
      */
@@ -422,7 +428,7 @@ class SettingsService extends Component
         $types = [];
         foreach (self::RENDER_CACHE_INPUTS as $attribute => $type) {
             // entryTypeMetaDefaults is missing before m261202_000001 runs.
-            if ($record->hasAttribute($attribute) && $record->isAttributeChanged($attribute, false)) {
+            if ($record->hasAttribute($attribute) && (string) $record->getOldAttribute($attribute) !== (string) $record->getAttribute($attribute)) {
                 $types[$type->value] = $type;
             }
         }

@@ -81,6 +81,17 @@ class SettingsRenderCacheInvalidationIntegrationTest extends TestCase
         ];
     }
 
+    public function testAChangeBetweenNumericStringsIsDetected(): void
+    {
+        $this->saveSettings(static fn(Settings $s) => $s->organizationName = '10');
+        Plugin::getInstance()->renderCache->set($this->siteId, RenderCacheType::Schemamap, null, 'cached');
+
+        // A loose comparison treats '10' and '010' as equal.
+        $this->saveSettings(static fn(Settings $s) => $s->organizationName = '010');
+
+        $this->assertNotCached(RenderCacheType::Schemamap);
+    }
+
     private function saveSettings(?callable $change): void
     {
         // Load the stored values first, so the change is compared with the database.
