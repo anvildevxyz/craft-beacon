@@ -2,6 +2,8 @@
 
 namespace anvildev\beacon\tests\integration;
 
+use anvildev\beacon\enums\RenderCacheType;
+use anvildev\beacon\models\LlmsSettings;
 use anvildev\beacon\controllers\SeoFieldController;
 use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\SeoFieldReader;
@@ -9,8 +11,8 @@ use anvildev\beacon\fields\BeaconSeoField;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\models\Settings;
 use anvildev\beacon\Plugin;
-use anvildev\beacon\records\SettingsRecord;
 use anvildev\beacon\variables\BeaconVariable;
+use anvildev\beacon\tests\_support\SettingsCacheReset;
 use Craft;
 use craft\base\FieldInterface;
 use craft\elements\Asset;
@@ -38,6 +40,7 @@ use ReflectionObject;
  */
 class EntryTypeMetaMappingIntegrationTest extends TestCase
 {
+    use SettingsCacheReset;
     /** 1×1 transparent PNG. */
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
 
@@ -261,6 +264,32 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->assertNull(SeoFieldReader::readDescriptionFor($mapped), 'the raw SEO field read stays unchanged');
     }
 
+    /**
+     * Issue #93: llms.txt is render-cached, so a mapping change must clear it.
+     */
+    public function testLlmsTxtShowsTheMappedDescriptionAfterTheMappingChanges(): void
+    {
+        $site = Craft::$app->getSites()->getPrimarySite();
+        $siteSettings = Plugin::getInstance()->siteSettings;
+        $original = $siteSettings->getLlms((int) $site->id);
+        $siteSettings->saveLlms(new LlmsSettings(...[...get_object_vars($original), 'enabled' => true, 'sections' => ['mapRecipes']]));
+
+        try {
+            $this->createEntry($this->recipeType, 'Lasagne', ['mapSummary' => 'Layers of pasta.']);
+            $before = (string) Plugin::getInstance()->publicFiles->llmsTxt($site);
+            $this->assertStringContainsString('Lasagne', $before);
+            $this->assertStringNotContainsString('Layers of pasta.', $before, 'no mapping yet');
+
+            $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['descriptionField' => 'mapSummary']]]);
+
+            $this->assertStringContainsString('Layers of pasta.', (string) Plugin::getInstance()->publicFiles->llmsTxt($site));
+        } finally {
+            // The cross-request cache is not part of the test transaction.
+            $siteSettings->saveLlms($original);
+            Plugin::getInstance()->renderCache->flush((int) $site->id, RenderCacheType::LlmsTxt);
+        }
+    }
+
     public function testPreviewUsesTheUnsavedValuesOfTheMappedFieldsOnly(): void
     {
         $asset = $this->createImageAsset();
@@ -423,18 +452,6 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->clearSettingsCache();
     }
 
-    /**
-     * Drops both settings caches: the service's per-request copy and the
-     * cross-request RecordCache entry, which the DB rollback does not reach.
-     */
-    private function clearSettingsCache(): void
-    {
-        SettingsRecord::invalidateCacheTag();
-        $settingsService = Plugin::getInstance()->settings;
-        $cached = (new ReflectionObject($settingsService))->getProperty('cached');
-        $cached->setAccessible(true);
-        $cached->setValue($settingsService, null);
-    }
 
     private function resolveFor(Entry $entry): SeoMeta
     {
