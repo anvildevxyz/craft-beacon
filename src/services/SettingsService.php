@@ -2,11 +2,13 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\enums\RenderCacheType;
 use anvildev\beacon\helpers\Db;
 use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Json;
 use anvildev\beacon\helpers\RecordCache;
 use anvildev\beacon\models\Settings;
+use anvildev\beacon\Plugin;
 use anvildev\beacon\records\SettingsRecord;
 use Craft;
 use yii\base\Component;
@@ -25,6 +27,20 @@ class SettingsService extends Component
      *
      * @var list<string>
      */
+    /**
+     * Global settings that render-cached outputs read, and the output that reads each.
+     *
+     * @var array<string, RenderCacheType>
+     */
+    private const RENDER_CACHE_INPUTS = [
+        'entryTypeMetaDefaults' => RenderCacheType::LlmsTxt,
+        'organizationName' => RenderCacheType::Schemamap,
+        'organizationLogoAssetId' => RenderCacheType::Schemamap,
+        'identityType' => RenderCacheType::Schemamap,
+        'identityAdvanced' => RenderCacheType::Schemamap,
+        'socialProfiles' => RenderCacheType::Schemamap,
+    ];
+
     private const CONFIG_FILE_OVERRIDES = [
         'botLogRetentionDays',
         'metaCacheDuration',
@@ -385,9 +401,31 @@ class SettingsService extends Component
         $record->aiUsagePolicyUrl = $settings->aiUsagePolicyUrl;
         $record->mcpEnabled = $settings->mcpEnabled;
         $record->dateUpdated = Db::now();
+        $changedOutputs = $this->renderCachesToClear($record);
         $record->save(false);
 
         $this->cached = $settings;
+        foreach ($changedOutputs as $type) {
+            Plugin::$plugin?->renderCache->flush(null, $type);
+        }
+    }
+
+    /**
+     * The render-cached outputs that read a changed setting (issue #93). Other
+     * outputs read per-site settings, whose saves invalidate them. The comparison is
+     * loose, because the database returns IDs as strings.
+     *
+     * @return list<RenderCacheType>
+     */
+    private function renderCachesToClear(SettingsRecord $record): array
+    {
+        $types = [];
+        foreach (self::RENDER_CACHE_INPUTS as $attribute => $type) {
+            if ($record->hasAttribute($attribute) && $record->isAttributeChanged($attribute, false)) {
+                $types[$type->value] = $type;
+            }
+        }
+        return array_values($types);
     }
 
     /**

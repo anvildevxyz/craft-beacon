@@ -2,6 +2,8 @@
 
 namespace anvildev\beacon\tests\integration;
 
+use anvildev\beacon\enums\RenderCacheType;
+use anvildev\beacon\models\LlmsSettings;
 use anvildev\beacon\controllers\SeoFieldController;
 use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\SeoFieldReader;
@@ -259,6 +261,32 @@ class EntryTypeMetaMappingIntegrationTest extends TestCase
         $this->assertSame('Editor description.', SeoFieldReader::descriptionFor($override, $map));
         $this->assertNull(SeoFieldReader::descriptionFor($other, $map));
         $this->assertNull(SeoFieldReader::readDescriptionFor($mapped), 'the raw SEO field read stays unchanged');
+    }
+
+    /**
+     * Issue #93: llms.txt is render-cached, so a mapping change must clear it.
+     */
+    public function testLlmsTxtShowsTheMappedDescriptionAfterTheMappingChanges(): void
+    {
+        $site = Craft::$app->getSites()->getPrimarySite();
+        $siteSettings = Plugin::getInstance()->siteSettings;
+        $original = $siteSettings->getLlms((int) $site->id);
+        $siteSettings->saveLlms(new LlmsSettings(...[...get_object_vars($original), 'enabled' => true, 'sections' => ['mapRecipes']]));
+
+        try {
+            $this->createEntry($this->recipeType, 'Lasagne', ['mapSummary' => 'Layers of pasta.']);
+            $before = (string) Plugin::getInstance()->publicFiles->llmsTxt($site);
+            $this->assertStringContainsString('Lasagne', $before);
+            $this->assertStringNotContainsString('Layers of pasta.', $before, 'no mapping yet');
+
+            $this->saveMapping(['mapRecipes' => ['mapRecipe' => ['descriptionField' => 'mapSummary']]]);
+
+            $this->assertStringContainsString('Layers of pasta.', (string) Plugin::getInstance()->publicFiles->llmsTxt($site));
+        } finally {
+            // The cross-request cache is not part of the test transaction.
+            $siteSettings->saveLlms($original);
+            Plugin::getInstance()->renderCache->flush((int) $site->id, RenderCacheType::LlmsTxt);
+        }
     }
 
     public function testPreviewUsesTheUnsavedValuesOfTheMappedFieldsOnly(): void
