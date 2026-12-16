@@ -98,6 +98,7 @@ use anvildev\beacon\widgets\SitemapHealthWidget;
 use Craft;
 use craft\base\Element;
 use craft\base\Plugin as BasePlugin;
+use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\events\DefineAttributeHtmlEvent;
 use craft\events\DefineGqlTypeFieldsEvent;
@@ -132,9 +133,11 @@ use craft\web\Application as WebApplication;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
+use CraftCms\Cms\Asset\Policies\AssetPolicy;
 use CraftCms\Cms\Mcp\CapabilityRegistry;
 use CraftCms\Cms\Mcp\Events\CollectingAdminInstructions as NativeCollectingAdminInstructions;
 use Illuminate\Support\Facades\Event as LaravelEvent;
+use Illuminate\Support\Facades\Gate;
 use yii\base\Event;
 
 /**
@@ -273,6 +276,7 @@ class Plugin extends BasePlugin
         self::$plugin = $this;
         Craft::setAlias('@anvildev/beacon', $this->getBasePath());
         $this->registerCraftMcp();
+        $this->registerLegacyAssetPolicy();
 
         if (Craft::$app->getRequest()->getIsConsoleRequest()) {
             $this->controllerNamespace = 'anvildev\\beacon\\console\\controllers';
@@ -1118,6 +1122,34 @@ class Plugin extends BasePlugin
         }
         $item['subnav'] = $subnav;
         return $item;
+    }
+
+    /**
+     * Maps the legacy `craft\elements\Asset` class to Craft 6's AssetPolicy.
+     *
+     * On Craft 6, `craft\elements\Asset::find()` (used by
+     * {@see \anvildev\beacon\helpers\Assets::findById()}) returns the
+     * yii2-adapter's legacy subclass of `CraftCms\Cms\Asset\Elements\Asset`.
+     * The adapter registers no policy for that subclass, so Laravel's Gate
+     * falls back to the first registered parent policy, the generic
+     * ElementPolicy. That policy has no `replaceFile` ability, which the asset
+     * chip's action menu asks for: the ads.txt screen failed with a 500 as
+     * soon as an ads.txt asset was selected. Asset `canView()` checks also went
+     * through ElementPolicy instead of AssetPolicy. The guards keep Craft 5
+     * unchanged and step aside once the adapter (or another plugin) maps the
+     * class itself.
+     */
+    private function registerLegacyAssetPolicy(): void
+    {
+        if (!class_exists(AssetPolicy::class)) {
+            return;
+        }
+
+        if (isset(Gate::policies()[Asset::class])) {
+            return;
+        }
+
+        Gate::policy(Asset::class, AssetPolicy::class);
     }
 
     /**
