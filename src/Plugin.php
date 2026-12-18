@@ -934,24 +934,18 @@ class Plugin extends BasePlugin
             }
         );
 
-        Event::on(
-            WebApplication::class,
-            WebApplication::EVENT_BEFORE_REQUEST,
-            static function(): void {
-                $request = Craft::$app->getRequest();
-                if (!$request instanceof \craft\web\Request) {
-                    return;
+        // Craft 6 does not trigger EVENT_BEFORE_REQUEST; the RequestHandled
+        // listener below logs bot visits there instead.
+        $isLaravelRequest = class_exists(\Illuminate\Foundation\Http\Events\RequestHandled::class);
+        if (!$isLaravelRequest) {
+            Event::on(
+                WebApplication::class,
+                WebApplication::EVENT_BEFORE_REQUEST,
+                static function(): void {
+                    self::logBotVisit();
                 }
-                if ($request->getIsCpRequest() || $request->getIsActionRequest()) {
-                    return;
-                }
-                self::$plugin->botLog->logIfBot(
-                    $request->getUserAgent() ?? '',
-                    $request->getUrl(),
-                    Craft::$app->getSites()->getCurrentSite()->id,
-                );
-            }
-        );
+            );
+        }
 
         // Merge two Gc::EVENT_RUN handlers to avoid separate event-listener overhead.
         Event::on(
@@ -1014,28 +1008,27 @@ class Plugin extends BasePlugin
             }
         );
 
-        // Craft 6 answers a front-end 404 with a Laravel response. The Yii
-        // EVENT_BEFORE_SEND listener above never runs for that response, so
-        // redirects and short links would stay 404. RequestHandled still sees
-        // the response before it is sent.
-        if (class_exists(\Illuminate\Foundation\Http\Events\RequestHandled::class)) {
+        // Craft 6 answers front-end requests with Laravel responses. The Yii
+        // EVENT_BEFORE_SEND and EVENT_AFTER_SEND listeners never run for them,
+        // so redirects and short links would stay 404 and the buffered hits,
+        // 404 rows and bot visits would never be saved. RequestHandled still
+        // sees every response before it is sent.
+        if ($isLaravelRequest) {
             LaravelEvent::listen(
                 \Illuminate\Foundation\Http\Events\RequestHandled::class,
                 function(\Illuminate\Foundation\Http\Events\RequestHandled $event): void {
+                    self::logBotVisit();
                     $response = $event->response;
-                    if (!$response instanceof \Symfony\Component\HttpFoundation\Response || $response->getStatusCode() !== 404) {
-                        return;
-                    }
-                    $override = $this->missingRouteOverride();
-                    if ($override !== null) {
-                        $response->setStatusCode($override['status']);
-                        if ($override['location'] !== null) {
-                            $response->headers->set('Location', $override['location']);
+                    if ($response instanceof \Symfony\Component\HttpFoundation\Response && $response->getStatusCode() === 404) {
+                        $override = $this->missingRouteOverride();
+                        if ($override !== null) {
+                            $response->setStatusCode($override['status']);
+                            if ($override['location'] !== null) {
+                                $response->headers->set('Location', $override['location']);
+                            }
+                            $response->setContent('');
                         }
-                        $response->setContent('');
                     }
-                    // Yii's AFTER_SEND flush does not run for this Laravel
-                    // response, so persist buffered hits and 404 rows here.
                     self::$plugin->redirects->flushHits();
                     self::$plugin->redirect404Log->flush();
                     self::$plugin->botLog->flush();
@@ -1227,6 +1220,26 @@ class Plugin extends BasePlugin
             static function(\craft\mcp\events\CollectingAdminInstructions $event): void {
                 $event->instructions[] = 'Use the beacon_* tools to read entry SEO and GEO scores, list redirects and 404s, and read llms.txt. Writes create or delete redirects, edit one entry’s meta, recompute a GEO score, or submit a URL to IndexNow.';
             },
+        );
+    }
+
+    /**
+     * Buffers a bot-log row when a known bot requests a front-end page.
+     * The row is written when the response is sent.
+     */
+    private static function logBotVisit(): void
+    {
+        $request = Craft::$app->getRequest();
+        if (!$request instanceof \craft\web\Request) {
+            return;
+        }
+        if ($request->getIsCpRequest() || $request->getIsActionRequest()) {
+            return;
+        }
+        self::$plugin->botLog->logIfBot(
+            $request->getUserAgent() ?? '',
+            $request->getUrl(),
+            Craft::$app->getSites()->getCurrentSite()->id,
         );
     }
 
