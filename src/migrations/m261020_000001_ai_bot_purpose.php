@@ -2,8 +2,8 @@
 
 namespace anvildev\beacon\migrations;
 
+use anvildev\beacon\db\Migration;
 use anvildev\beacon\records\AiBotRecord;
-use craft\db\Migration;
 
 /**
  * Adds the nullable `purpose` column to `{{%beacon_ai_bots}}` and backfills

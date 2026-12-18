@@ -2,7 +2,7 @@
 
 namespace anvildev\beacon\migrations;
 
-use craft\db\Migration;
+use anvildev\beacon\db\Migration;
 
 /**
  * Adds `settingsHash` to the stored GEO Markdown (issue #90). The column holds

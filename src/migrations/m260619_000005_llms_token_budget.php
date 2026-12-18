@@ -2,8 +2,8 @@
 
 namespace anvildev\beacon\migrations;
 
+use anvildev\beacon\db\Migration;
 use Craft;
-use craft\db\Migration;
 
 /**
  * Adds the per-site llms-full.txt token budget column to

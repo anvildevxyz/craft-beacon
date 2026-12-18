@@ -2,7 +2,7 @@
 
 namespace anvildev\beacon\migrations;
 
-use craft\db\Migration;
+use anvildev\beacon\db\Migration;
 
 /**
  * Adds the master on/off toggle for the Links (internal-link-graph) feature.

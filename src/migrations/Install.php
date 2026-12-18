@@ -2,9 +2,9 @@
 
 namespace anvildev\beacon\migrations;
 
+use anvildev\beacon\db\Migration;
 use anvildev\beacon\services\AiBotsService;
 use Craft;
-use craft\db\Migration;
 use craft\helpers\StringHelper;
 use yii\db\Query;
 

@@ -2,7 +2,7 @@
 
 namespace anvildev\beacon\migrations;
 
-use craft\db\Migration;
+use anvildev\beacon\db\Migration;
 
 /**
  * Adds the opt-in toggle for self-referencing canonicals on entries that
