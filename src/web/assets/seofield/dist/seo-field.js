@@ -193,13 +193,10 @@
 
             // Source-trace badges (where the resolved value comes from)
             if (fieldEl && !isLiteMode(fieldEl)) {
-                updateSourceBadge(fieldEl.querySelector('[data-bp-source-badge="title"]'), seoTitle !== '', !!entryTitleEl && !!entryTitleEl.value);
-                updateSourceBadge(fieldEl.querySelector('[data-bp-source-badge="description"]'), description !== '', false);
-                // Source-of-truth lines under each input (only when blank)
-                fieldEl.querySelectorAll('[data-bp-source-line]').forEach(function(line) {
-                    var which = line.getAttribute('data-bp-source-line');
-                    line.classList.toggle('is-visible', shouldShowSourceLine(fieldEl, which));
-                });
+                var sourceMap = lastSourceMap(fieldEl);
+                updateSourceBadge(fieldEl.querySelector('[data-bp-source-badge="title"]'), seoTitle !== '', !!entryTitleEl && !!entryTitleEl.value, sourceMap.title);
+                updateSourceBadge(fieldEl.querySelector('[data-bp-source-badge="description"]'), description !== '', false, sourceMap.description);
+                updateSourceLines(fieldEl);
                 updatePreviewCallout(fieldEl);
             }
         });
@@ -398,6 +395,36 @@
         });
     }
 
+    /**
+     * The resolver's last sourceMap for the field: from the latest
+     * resolve-fallback response, else from the server-rendered fallback.
+     * The checklist re-paints the badges with it, so they do not fall back
+     * to the local guess between two server responses.
+     */
+    function lastSourceMap(fieldEl) {
+        if (fieldEl._bpSourceMap) return fieldEl._bpSourceMap;
+        var fallback = safeJsonParse(fieldEl.getAttribute('data-bp-fallback'));
+        var map = fallback.sourceMap;
+        return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+    }
+
+    /**
+     * Shows the source line under a blank title/description input, with the
+     * variant that names where the value comes from: the entry type defaults
+     * or the section/global template.
+     */
+    function updateSourceLines(fieldEl) {
+        var sourceMap = lastSourceMap(fieldEl);
+        fieldEl.querySelectorAll('[data-bp-source-line]').forEach(function(line) {
+            var which = line.getAttribute('data-bp-source-line');
+            line.classList.toggle('is-visible', shouldShowSourceLine(fieldEl, which));
+            var fromEntryType = sourceMap[which] === 'entryType';
+            line.querySelectorAll('[data-bp-source-variant]').forEach(function(variant) {
+                variant.hidden = (variant.getAttribute('data-bp-source-variant') === 'entryType') !== fromEntryType;
+            });
+        });
+    }
+
     function shouldShowSourceLine(fieldEl, which) {
         if (isLiteMode(fieldEl)) return false;
         var prefix = fieldPrefix(fieldEl);
@@ -456,6 +483,8 @@
         var cls, label;
         if (hasEntryValue) {
             cls = 'is-entry'; label = Craft.t('beacon', 'seoField.js.entry.override');
+        } else if (source === 'entryType') {
+            cls = 'is-section'; label = Craft.t('beacon', 'seoField.js.entry.type.mapping');
         } else if (source === 'section' || (source === undefined && hasSection)) {
             cls = 'is-section'; label = Craft.t('beacon', 'seoField.js.section.default');
         } else if (source === 'entry' || (source === undefined && hasEntryTitleFallback)) {
@@ -492,6 +521,51 @@
         var lastPayload = '';
         var pending = null;
         var inFlight = null;
+        var mappedFields = safeJsonParse(fieldEl.getAttribute('data-bp-mapped-fields'));
+        var form = fieldEl.closest('form');
+
+        /**
+         * The namespace of the entry's field inputs (`fields`, or a slideout's
+         * namespaced form of it), taken from the real name of the SEO title
+         * input: `<ns>[<seoHandle>][title]`.
+         */
+        function fieldsNamespace() {
+            var name = titleInput ? (titleInput.getAttribute('name') || '') : '';
+            var m = name.match(/^(.*)\[[^\]]+\]\[title\]$/);
+            return m ? m[1] : null;
+        }
+
+        /**
+         * The unsaved values of the entry type defaults' mapped fields, so the
+         * preview follows what the editor types. Text fields give their input
+         * value (CKEditor keeps its source textarea in sync); the image field
+         * gives its selected asset ids, in order.
+         */
+        function readMappedFields() {
+            var ns = fieldsNamespace();
+            var out = {};
+            if (!form || ns === null) return out;
+            var find = function(name, all) {
+                var sel = '[name="' + cssEscape(name) + '"]';
+                return all ? form.querySelectorAll(sel) : form.querySelector(sel);
+            };
+            ['titleField', 'descriptionField'].forEach(function(key) {
+                var handle = mappedFields[key];
+                var inp = handle ? find(ns + '[' + handle + ']') : null;
+                if (inp && 'value' in inp) out[handle] = inp.value || '';
+            });
+            var imageHandle = mappedFields.imageField;
+            if (imageHandle) {
+                var base = ns + '[' + imageHandle + ']';
+                var ids = find(base + '[]', true);
+                // Craft renders the bare input too, so an empty selection still counts.
+                if (ids.length || find(base)) {
+                    out[imageHandle] = Array.prototype.map.call(ids, function(inp) { return inp.value; })
+                        .filter(Boolean);
+                }
+            }
+            return out;
+        }
 
         function readCurrentValues() {
             var fieldValue = { robots: {} };
@@ -518,6 +592,7 @@
             return {
                 entryTitle: entryTitleEl ? (entryTitleEl.value || '') : '',
                 fieldValue: fieldValue,
+                mappedFields: readMappedFields(),
             };
         }
 
@@ -543,10 +618,12 @@
             }
             // Source badges follow the resolver's sourceMap when it tells us.
             var sourceMap = data.sourceMap || {};
+            fieldEl._bpSourceMap = sourceMap;
             var titleBadge = fieldEl.querySelector('[data-bp-source-badge="title"]');
             var descBadge = fieldEl.querySelector('[data-bp-source-badge="description"]');
             updateSourceBadge(titleBadge, titleInput && titleInput.value !== '', false, sourceMap.title);
             updateSourceBadge(descBadge, descInput && descInput.value !== '', false, sourceMap.description);
+            if (!isLiteMode(fieldEl)) updateSourceLines(fieldEl);
         }
 
         function send() {
@@ -566,6 +643,7 @@
                     body.set('fieldValue[' + k + ']', v == null ? '' : v);
                 }
             });
+            body.set('mappedFields', JSON.stringify(values.mappedFields));
             var serialized = body.toString();
             if (serialized === lastPayload) return;
             lastPayload = serialized;
@@ -604,6 +682,17 @@
         // Catch entry-title edits (live outside the field).
         var entryTitleEl = document.querySelector('input[type="text"][name="title"]');
         if (entryTitleEl) entryTitleEl.addEventListener('input', schedule);
+        // Edits of the mapped fields live outside the field too. The payload
+        // check in send() drops requests when nothing relevant changed. The
+        // Assets field signals a new selection with a jQuery `change` event.
+        if (form && Object.keys(mappedFields).length) {
+            form.addEventListener('input', schedule);
+            if (window.jQuery) {
+                window.jQuery(form).on('change', schedule);
+            } else {
+                form.addEventListener('change', schedule);
+            }
+        }
 
         // Seed once on bind so placeholders are accurate immediately.
         send();

@@ -87,4 +87,34 @@ class RobotsServiceTest extends TestCase
         $output = $service->render([], [], null, []);
         $this->assertStringNotContainsString('Content-Signal:', $output);
     }
+
+    public function testRendersExtraSitemapLinesAfterTheMainOne(): void
+    {
+        $output = (new RobotsService())->render(
+            baseUserAgentRules: [['userAgent' => '*', 'allow' => [], 'disallow' => []]],
+            aiCrawlerRules: [],
+            sitemapUrl: 'https://example.com/sitemap.xml',
+            extraSitemapUrls: ['https://example.com/sitemap-products.xml', "https://example.com/sitemap-x.xml\nDisallow: /"],
+        );
+
+        $this->assertStringEndsWith(
+            "\nSitemap: https://example.com/sitemap.xml\n"
+            . "Sitemap: https://example.com/sitemap-products.xml\n"
+            . "Sitemap: https://example.com/sitemap-x.xmlDisallow: /\n",
+            $output,
+        );
+    }
+
+    public function testRendersExtraSitemapLinesWithoutTheMainOne(): void
+    {
+        $output = (new RobotsService())->render(
+            baseUserAgentRules: [['userAgent' => '*', 'allow' => [], 'disallow' => []]],
+            aiCrawlerRules: [],
+            sitemapUrl: null,
+            extraSitemapUrls: ['https://example.com/sitemap-products.xml'],
+        );
+
+        $this->assertStringEndsWith("User-agent: *\n\nSitemap: https://example.com/sitemap-products.xml\n", $output);
+        $this->assertSame(1, substr_count($output, 'Sitemap:'));
+    }
 }

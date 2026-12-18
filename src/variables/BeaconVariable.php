@@ -8,8 +8,10 @@ use anvildev\beacon\events\AfterResolveMetaEvent;
 use anvildev\beacon\events\DefineMetaEvent;
 use anvildev\beacon\events\DefineMetaTagsEvent;
 use anvildev\beacon\events\DefineSchemasEvent;
+use anvildev\beacon\helpers\AiChatLinks;
 use anvildev\beacon\helpers\AiUsagePolicy;
 use anvildev\beacon\helpers\Assets;
+use anvildev\beacon\helpers\HeadTags;
 use anvildev\beacon\helpers\Http;
 use anvildev\beacon\helpers\Ids;
 use anvildev\beacon\helpers\LinkHeader;
@@ -21,8 +23,10 @@ use anvildev\beacon\models\SchemaBundle;
 use anvildev\beacon\models\SchemaGraphHolder;
 use anvildev\beacon\models\SeoMeta;
 use anvildev\beacon\Plugin;
+use anvildev\beacon\services\GeoMarkdownExportService;
 use Craft;
 use craft\base\Element;
+use craft\base\ElementInterface;
 use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\helpers\Json;
@@ -37,13 +41,12 @@ use yii\base\Request as BaseRequest;
 /**
  * @phpstan-import-type BreadcrumbItem from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type BreadcrumbItemInput from \anvildev\beacon\types\ArrayShapes
+ * @phpstan-import-type HeadTag from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type MetaTag from \anvildev\beacon\models\SeoMeta
  * @phpstan-import-type HreflangAlternate from \anvildev\beacon\models\SeoMeta
  */
 class BeaconVariable
 {
-    private const JSON_FLAGS = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
-
     private ?SeoMeta $cachedMeta = null;
     /** @var list<array<string,mixed>>|null */
     private ?array $cachedSchemas = null;
@@ -135,7 +138,7 @@ class BeaconVariable
             $html .= sprintf('<link rel="%s" href="%s">' . "\n", $h($link['rel']), $h($link['href']));
         }
 
-        $tags = $this->applyTagOverrides($this->buildMetaTagMap($meta));
+        $tags = $this->applyTagOverrides(HeadTags::metaTagMap($meta));
         $app = Craft::$app;
         if ($app?->getRequest() instanceof WebRequest) {
             $entry = $app->getUrlManager()->getMatchedElement();
@@ -149,16 +152,17 @@ class BeaconVariable
         // Repeatable auto-derived tags (og:locale:alternate, article:author) that
         // can't be keyed by name; rendered with the same skip-empty loop.
         $html .= $this->renderMetaTagMap($meta->extraMetaTags);
-        $html .= $this->renderAiUsageMetaTags($meta);
+        $html .= $this->renderMetaTagMap(HeadTags::aiUsageMetaTagRows($meta));
 
         if (!empty($schemas)) {
             $payload = count($schemas) === 1 ? $schemas[0] : $schemas;
-            $html .= '<script type="application/ld+json">' . Json::encode($payload, self::JSON_FLAGS) . '</script>' . "\n";
+            $html .= '<script type="application/ld+json">' . Json::encode($payload, HeadTags::JSON_FLAGS) . '</script>' . "\n";
         }
         $html .= $this->renderTrackingPlacement('head');
         $tTracking = $debugTimings ? hrtime(true) : 0;
 
         $html .= $this->renderBreadcrumbJsonLd();
+        $html .= $this->renderWebMcpScriptTag();
 
         $this->applySeoHeaders($meta, $markdownAlternate, $llmsDescribedByUrl);
         if ($debugTimings) {
@@ -209,53 +213,40 @@ class BeaconVariable
 
     /**
      * Compute the `<link rel="alternate" type="text/markdown">` URL for the
-     * current entry, or null when the discovery tag should be suppressed.
+     * current page, or null when the discovery tag should be suppressed.
      *
-     * Source URL is, in order:
-     *  1. `$meta->canonical` when explicitly set on the entry's SEO field
-     *  2. the entry's own public URL (`$element->getUrl()`)
-     *
-     * Suppressed when: the feature is off, the entry is noindex, the matched
-     * element isn't an Entry, or neither URL source resolves.
+     * The URL is {@see GeoMarkdownExportService::markdownUrl()}, so the tag only
+     * advertises a Markdown export that Beacon serves. The resolved meta can also
+     * suppress it: a `noindex` set from Twig hides the tag.
      */
     private function resolveMarkdownAlternateUrl(SeoMeta $meta): ?string
     {
-        if (Plugin::$plugin === null || Craft::$app === null) {
-            return null;
-        }
-        $settings = Plugin::$plugin->settings->get();
-        if (!$settings->geoMarkdownEnabled || !$settings->geoMarkdownMdSuffixEnabled) {
-            return null;
-        }
         if (in_array('noindex', $meta->robots, true)) {
             return null;
         }
-        $element = Craft::$app->getUrlManager()->getMatchedElement();
-        if (!$element instanceof Entry) {
-            return null;
-        }
-        if (self::isHomepageEntryUri(is_string($element->uri) ? $element->uri : '')) {
-            return null;
-        }
 
-        $sourceUrl = (is_string($meta->canonical) && $meta->canonical !== '')
-            ? $meta->canonical
-            : $element->getUrl();
-        if (!is_string($sourceUrl) || $sourceUrl === '') {
-            return null;
-        }
-
-        $base = rtrim($sourceUrl, '/');
-        $qPos = strpos($base, '?');
-        return $qPos === false
-            ? $base . '.md'
-            : substr($base, 0, $qPos) . '.md' . substr($base, $qPos);
+        return $this->markdownUrl();
     }
 
     /**
      * `rel="describedby"` target for the current entry's site, or null when
      * llms.txt is disabled for that site (see {@see LlmsDiscovery}).
      */
+    /**
+     * The `<script>` tag for `/webmcp.js`, or an empty string when WebMCP is
+     * off for the current site.
+     */
+    private function renderWebMcpScriptTag(): string
+    {
+        if (Craft::$app === null) {
+            return '';
+        }
+        $url = Plugin::$plugin->webMcp->scriptUrl(Craft::$app->getSites()->getCurrentSite()->id);
+        return $url === null
+            ? ''
+            : sprintf('<script src="%s" defer></script>' . "\n", htmlspecialchars($url, ENT_QUOTES));
+    }
+
     private function resolveLlmsDescribedByUrl(): ?string
     {
         if (Craft::$app === null) {
@@ -297,7 +288,57 @@ class BeaconVariable
      */
     public function tags(): array
     {
-        return $this->applyTagOverrides($this->buildMetaTagMap($this->resolveMeta()));
+        return $this->applyTagOverrides(HeadTags::metaTagMap($this->resolveMeta()));
+    }
+
+    /**
+     * Returns the same meta that `head()` renders as a flat, ordered list of
+     * tag descriptors (`{tag, attrs, content}`) instead of an HTML string —
+     * for JS head-management libraries (react-helmet, unhead, vue-meta, …)
+     * that manage the document head client-side without a GraphQL client.
+     *
+     * Excludes tracking-script placements (`bodyStart()`/`bodyEnd()`/the
+     * `head` tracking placement): those render operator-supplied third-party
+     * HTML, not structured SEO tags, so they have no clean tag-descriptor shape.
+     *
+     * @return list<HeadTag>
+     */
+    public function headTags(): array
+    {
+        $meta = $this->resolveMeta();
+        $schemas = $this->resolveSchemas();
+
+        $linksAfterCanonical = [];
+        $markdownAlternate = $this->resolveMarkdownAlternateUrl($meta);
+        if ($markdownAlternate !== null) {
+            $linksAfterCanonical[] = HeadTags::link(['rel' => 'alternate', 'type' => 'text/markdown', 'href' => $markdownAlternate]);
+        }
+        $llmsDescribedByUrl = $markdownAlternate !== null ? $this->resolveLlmsDescribedByUrl() : null;
+        if ($llmsDescribedByUrl !== null) {
+            $linksAfterCanonical[] = HeadTags::link(['rel' => 'describedby', 'href' => $llmsDescribedByUrl]);
+        }
+
+        $linksAfterAlternates = array_map(
+            static fn(array $link): array => HeadTags::link(['rel' => $link['rel'], 'href' => $link['href']]),
+            $meta->paginationLinkTags,
+        );
+
+        // Same DEFINE_META_TAGS extension point head() fires, so listener-added
+        // tags show up here too.
+        $metaTagMap = $this->applyTagOverrides(HeadTags::metaTagMap($meta));
+        $app = Craft::$app;
+        if ($app?->getRequest() instanceof WebRequest) {
+            $entry = $app->getUrlManager()->getMatchedElement();
+            Event::trigger(
+                Plugin::class,
+                Plugin::EVENT_DEFINE_META_TAGS,
+                new DefineMetaTagsEvent($metaTagMap, $meta, $entry instanceof Entry ? $entry : null, $app->getRequest()),
+            );
+        }
+
+        $breadcrumbJsonLd = Plugin::getInstance()->breadcrumbs->asJsonLd($this->breadcrumbs());
+
+        return HeadTags::assemble($meta, $metaTagMap, $linksAfterCanonical, $linksAfterAlternates, $schemas, $breadcrumbJsonLd);
     }
 
     public function setTag(string $name, string|int|float|bool|\Stringable|null $content): void
@@ -367,7 +408,7 @@ class BeaconVariable
         $jsonLd = Plugin::getInstance()->breadcrumbs->asJsonLd($this->breadcrumbs());
         return $jsonLd === null
             ? ''
-            : "\n<script type=\"application/ld+json\">" . Json::encode($jsonLd, self::JSON_FLAGS) . '</script>';
+            : "\n<script type=\"application/ld+json\">" . Json::encode($jsonLd, HeadTags::JSON_FLAGS) . '</script>';
     }
 
     /**
@@ -438,6 +479,89 @@ class BeaconVariable
         return $trimmed;
     }
 
+    /**
+     * The public URL of an element's Markdown export, or null when Beacon does
+     * not export it. Defaults to the element of the current page.
+     *
+     * @since 1.9.0
+     */
+    public function markdownUrl(?ElementInterface $element = null): ?string
+    {
+        $element ??= $this->matchedElement();
+
+        return $element !== null && Plugin::$plugin !== null
+            ? Plugin::$plugin->geoMarkdownExport->markdownUrl($element)
+            : null;
+    }
+
+    /**
+     * The element of the current page, or null (no element, or no web request).
+     */
+    private function matchedElement(): ?ElementInterface
+    {
+        if (Craft::$app === null || Craft::$app->getRequest()->getIsConsoleRequest()) {
+            return null;
+        }
+        $element = Craft::$app->getUrlManager()->getMatchedElement();
+
+        return $element instanceof ElementInterface ? $element : null;
+    }
+
+    /**
+     * A link that opens an AI chat assistant with a prompt to read the element's
+     * Markdown export. Returns null when the element has no Markdown export.
+     *
+     * @param string $provider One of the handles in {@see AiChatLinks::PROVIDERS}.
+     * @param ElementInterface|null $element Defaults to the element of the current page.
+     * @param string|null $prompt Replaces the default prompt. `{url}` marks the
+     *   place of the Markdown URL; without it, the URL goes at the end.
+     * @throws \InvalidArgumentException if the provider is not known.
+     * @since 1.9.0
+     */
+    public function aiChatUrl(string $provider, ?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        $provider = AiChatLinks::assertProvider($provider);
+        $element ??= $this->matchedElement();
+        $markdownUrl = $this->markdownUrl($element);
+        if ($element === null || $markdownUrl === null) {
+            return null;
+        }
+        // The prompt is in the language of the element's site, not of the current request.
+        $template = $prompt ?? Craft::t('beacon', 'aiChat.prompt', [], $element->getSite()->language);
+
+        return AiChatLinks::url($provider, AiChatLinks::prompt($template, $markdownUrl));
+    }
+
+    /**
+     * {@see aiChatUrl()} for ChatGPT.
+     *
+     * @since 1.9.0
+     */
+    public function chatGptUrl(?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        return $this->aiChatUrl('chatgpt', $element, $prompt);
+    }
+
+    /**
+     * {@see aiChatUrl()} for Claude.
+     *
+     * @since 1.9.0
+     */
+    public function claudeUrl(?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        return $this->aiChatUrl('claude', $element, $prompt);
+    }
+
+    /**
+     * {@see aiChatUrl()} for Perplexity.
+     *
+     * @since 1.9.0
+     */
+    public function perplexityUrl(?ElementInterface $element = null, ?string $prompt = null): ?string
+    {
+        return $this->aiChatUrl('perplexity', $element, $prompt);
+    }
+
     public function authors(): AuthorQuery
     {
         return AuthorElement::find();
@@ -505,10 +629,16 @@ class BeaconVariable
      * route needs at least one URI character before `.md`; appending `.md` to
      * `https://example.com/` produces `https://example.com.md` — a different
      * domain entirely. Returns true for empty, `/`, or `'__home__'`.
+     *
+     * @deprecated in 1.9.0. Use {@see GeoMarkdownExportService::isHomepageUri()}.
      */
     public static function isHomepageEntryUri(string $uri): bool
     {
-        return trim($uri, '/') === '' || $uri === '__home__';
+        Craft::$app?->getDeprecator()->log(
+            'BeaconVariable::isHomepageEntryUri()',
+            '`BeaconVariable::isHomepageEntryUri()` is deprecated. Use `GeoMarkdownExportService::isHomepageUri()` instead.',
+        );
+        return GeoMarkdownExportService::isHomepageUri($uri);
     }
 
     /**
@@ -881,59 +1011,6 @@ class BeaconVariable
     }
 
     /**
-     * @return array<string,MetaTag>
-     */
-    private function buildMetaTagMap(SeoMeta $meta): array
-    {
-        $tags = [];
-        if ($meta->description !== '') {
-            $tags['description'] = ['attr' => 'name', 'name' => 'description', 'content' => $meta->description];
-        }
-        if (!empty($meta->robots)) {
-            $tags['robots'] = ['attr' => 'name', 'name' => 'robots', 'content' => implode(', ', $meta->robots)];
-        }
-        // Each row: [source-array, key→tag-name map, attr type]
-        $isArticle = ($meta->openGraph['type'] ?? '') === 'article';
-        $groups = [
-            [$meta->openGraph, [
-                'title' => 'og:title',
-                'description' => 'og:description',
-                'type' => 'og:type',
-                'siteName' => 'og:site_name',
-                'url' => 'og:url',
-                'image' => 'og:image',
-                'imageWidth' => 'og:image:width',
-                'imageHeight' => 'og:image:height',
-                'imageAlt' => 'og:image:alt',
-                'locale' => 'og:locale',
-            ], 'property'],
-            [$meta->twitter, [
-                'card' => 'twitter:card',
-                'title' => 'twitter:title',
-                'description' => 'twitter:description',
-                'image' => 'twitter:image',
-                'site' => 'twitter:site',
-                'creator' => 'twitter:creator',
-            ], 'name'],
-        ];
-        if ($isArticle && !empty($meta->articleTimes)) {
-            $groups[] = [$meta->articleTimes, [
-                'publishedTime' => 'article:published_time',
-                'modifiedTime' => 'article:modified_time',
-            ], 'property'];
-        }
-        foreach ($groups as [$source, $map, $attr]) {
-            foreach ($map as $key => $name) {
-                $value = $source[$key] ?? null;
-                if (is_scalar($value) && (string) $value !== '') {
-                    $tags[$name] = ['attr' => $attr, 'name' => $name, 'content' => (string) $value];
-                }
-            }
-        }
-        return $tags;
-    }
-
-    /**
      * @param array<string,MetaTag> $tags
      * @return array<string,MetaTag>
      */
@@ -957,7 +1034,7 @@ class BeaconVariable
         $html = '';
         foreach ($tags as $row) {
             // Skip empty-content tags so a setTag() override with a blank/falsy
-            // value emits nothing, matching buildMetaTagMap()'s skip-empty rule.
+            // value emits nothing, matching HeadTags::metaTagMap()'s skip-empty rule.
             if ($row['content'] === '') {
                 continue;
             }
@@ -967,28 +1044,6 @@ class BeaconVariable
                 htmlspecialchars($row['name'], ENT_QUOTES),
                 htmlspecialchars($row['content'], ENT_QUOTES),
             );
-        }
-        return $html;
-    }
-
-    /**
-     * TDMRep meta tags for the resolved AI-usage policy. `tdm-reservation: 1`
-     * reserves text-and-data-mining rights; `tdm-policy` points at the
-     * operator's published policy when configured. Emits nothing for `allow`.
-     */
-    private function renderAiUsageMetaTags(SeoMeta $meta): string
-    {
-        if (!AiUsagePolicy::isRestrictive($meta->aiUsagePolicy)) {
-            return '';
-        }
-        $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES);
-        $html = sprintf(
-            '<meta name="tdm-reservation" content="%d">' . "\n",
-            AiUsagePolicy::tdmReservation($meta->aiUsagePolicy),
-        );
-        $policyUrl = Plugin::$plugin?->settings->get()->aiUsagePolicyUrl;
-        if (is_string($policyUrl) && trim($policyUrl) !== '') {
-            $html .= sprintf('<meta name="tdm-policy" content="%s">' . "\n", $h(trim($policyUrl)));
         }
         return $html;
     }
@@ -1206,10 +1261,11 @@ class BeaconVariable
             $canonical,
             $siteUrl . '/llms.txt',
             $siteUrl . '/llms-full.txt',
-            $siteUrl . '/geo/export?id=' . (int) $entry->id,
         ];
-        if ($settings->geoMarkdownMdSuffixEnabled && is_string($entry->uri) && $entry->uri !== '') {
-            $citations[] = $siteUrl . '/' . ltrim($entry->uri, '/') . '.md';
+        // Cite the Markdown export only when Beacon serves it.
+        $markdownUrl = Plugin::$plugin->geoMarkdownExport->markdownUrl($entry);
+        if ($markdownUrl !== null) {
+            $citations[] = $markdownUrl;
         }
         // A Single section has no feed (see FeedService::sectionExists()); citing
         // one would point crawlers at a route that 404s.

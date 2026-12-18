@@ -74,6 +74,7 @@ final class BeaconSeoFieldAsset extends AssetBundle
         'seoField.js.save.entry.first.needs.entry',
         'schemas.edit.schemaType.label',
         'seoField.js.section.default',
+        'seoField.js.entry.type.mapping',
         'seoField.js.set.canonical.url.absolute.http',
         'seoField.js.short.titles.can.underperform.aim',
         'seoField.js.shorten.seo.title.stay.within',

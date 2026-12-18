@@ -49,6 +49,27 @@ class SitemapController extends Controller
     }
 
     /**
+     * Serves a standalone sitemap (`sitemap-{handle}.xml`) that a listener
+     * registers through {@see Plugin::EVENT_REGISTER_SITEMAPS}. Beacon does not
+     * cache the body: the listener owns its caching.
+     *
+     * @throws NotFoundHttpException
+     * @since 1.9.0
+     */
+    public function actionCustom(string $handle): Response
+    {
+        $site = Craft::$app->getSites()->getCurrentSite();
+        $tags = ['beacon-sitemap', "beacon-sitemap-custom-{$handle}", "beacon-site-{$site->id}"];
+
+        $customSitemap = Plugin::$plugin->sitemap->customSitemaps($site)[$handle] ?? null;
+        $xml = $customSitemap?->render($site);
+        if ($xml === null) {
+            throw new NotFoundHttpException();
+        }
+        return $this->xmlResponse($xml, $tags);
+    }
+
+    /**
      * Sitemap-XML response. We bump max-age to 1 hour rather than the
      * `RawResponse` default of 5 minutes — sitemaps are crawled at most a
      * few times a day per search engine, and shorter TTLs only inflate cold

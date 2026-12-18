@@ -2,11 +2,11 @@
 
 namespace anvildev\beacon\widgets;
 
+use anvildev\beacon\integrations\CommerceIntegration;
+use anvildev\beacon\jobs\GenerateGeoMarkdownJob;
 use anvildev\beacon\Plugin;
 use Craft;
 use craft\base\Widget;
-use craft\db\Query;
-use craft\elements\Entry;
 
 /**
  * @phpstan-type MarkdownCoverageSectionRow array{handle: string, total: int, generated: int}
@@ -44,12 +44,18 @@ final class MarkdownCoverageWidget extends Widget
     {
         $this->registerBeaconCpAsset();
         $siteId = Craft::$app->getSites()->getCurrentSite()->id;
+        $data = Craft::$app->getCache()->getOrSet(
+            "beacon.markdownCoverage:$siteId",
+            fn() => $this->loadData($siteId),
+            // The counts load every live element, so a cache miss is not cheap.
+            300,
+        );
+        if ($data['enabled']) {
+            // One cheap COUNT on the shared queue, so it is always current.
+            $data['queueDepth'] = GenerateGeoMarkdownJob::queuedCount();
+        }
         return Craft::$app->getView()->renderTemplate('beacon/_widgets/markdown-coverage', [
-            'data' => Craft::$app->getCache()->getOrSet(
-                "beacon.markdownCoverage:$siteId",
-                fn() => $this->loadData($siteId),
-                60,
-            ),
+            'data' => $data,
         ]);
     }
 
@@ -71,46 +77,41 @@ final class MarkdownCoverageWidget extends Widget
             ];
         }
 
+        // An element counts when Beacon exports it, and it is generated when it
+        // has a row that the current settings built (issue #91).
+        $export = $plugin->geoMarkdownExport;
+        $rowDates = $plugin->geoMarkdownStore->currentRowDates($siteId, $export->settingsFingerprint($siteId));
         $allowlist = $settings->geoMarkdownSectionAllowlist;
-        $sectionHandles = $allowlist !== []
-            ? $allowlist
-            : array_map(static fn($s) => (string) $s->handle, Craft::$app->getEntries()->getAllSections());
+        $handles = $allowlist !== [] ? $allowlist : array_column(Craft::$app->getEntries()->getAllSections(), 'handle');
 
-        $generatedFlip = array_flip($plugin->geoMarkdownStore->existingElementIds($siteId));
-
-        $bySection = [];
-        $totalEligible = 0;
-        $totalGenerated = 0;
-        foreach ($sectionHandles as $handle) {
-            $ids = Entry::find()
-                ->siteId($siteId)
-                ->section($handle)
-                ->status(Entry::STATUS_LIVE)
-                ->ids();
-            $sectionGenerated = count(array_filter($ids, static fn($id) => isset($generatedFlip[(int) $id])));
-            $sectionTotal = count($ids);
-            $bySection[] = ['handle' => $handle, 'total' => $sectionTotal, 'generated' => $sectionGenerated];
-            $totalEligible += $sectionTotal;
-            $totalGenerated += $sectionGenerated;
+        $rows = [];
+        foreach ($handles as $handle) {
+            if (!CommerceIntegration::isPlaceholderHandle($handle) || ($handle === CommerceIntegration::SCOPE && CommerceIntegration::isMarkdownEligible())) {
+                $rows[$handle] = ['handle' => $handle, 'total' => 0, 'generated' => 0];
+            }
         }
-
-        $lastGenerated = (new Query())
-            ->select(['MAX([[dateGenerated]])'])
-            ->from(['{{%beacon_geo_markdown}}'])
-            ->where(['siteId' => $siteId])
-            ->scalar();
+        $totalEligible = 0;
+        $generatedDates = [];
+        foreach ($export->exportedElements($siteId) as $handle => $element) {
+            $rows[$handle] ??= ['handle' => $handle, 'total' => 0, 'generated' => 0];
+            $rows[$handle]['total']++;
+            $totalEligible++;
+            $date = $rowDates[(int) $element->id] ?? null;
+            if ($date !== null) {
+                $rows[$handle]['generated']++;
+                $generatedDates[] = $date;
+            }
+        }
+        $totalGenerated = count($generatedDates);
 
         return [
             'enabled' => true,
             'totalEligible' => $totalEligible,
             'totalGenerated' => $totalGenerated,
             'coveragePercent' => $totalEligible > 0 ? intdiv($totalGenerated * 100, $totalEligible) : 0,
-            'lastGenerated' => is_string($lastGenerated) ? $lastGenerated : null,
-            'queueDepth' => (int) (new Query())
-                ->from(['{{%queue}}'])
-                ->where(['like', 'description', 'Generating GEO Markdown'])
-                ->count(),
-            'bySection' => $bySection,
+            'lastGenerated' => $generatedDates !== [] ? max($generatedDates) : null,
+            'queueDepth' => 0, // Set outside the cache, in getBodyHtml().
+            'bySection' => array_values($rows),
         ];
     }
 }

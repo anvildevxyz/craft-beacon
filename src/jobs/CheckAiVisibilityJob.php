@@ -4,6 +4,7 @@ namespace anvildev\beacon\jobs;
 
 use anvildev\beacon\Plugin;
 use Craft;
+use craft\i18n\Translation;
 use craft\queue\BaseJob;
 
 /**
@@ -42,6 +43,6 @@ class CheckAiVisibilityJob extends BaseJob
 
     protected function defaultDescription(): ?string
     {
-        return Craft::t('beacon', 'jobs.aiVisibility.run');
+        return Translation::prep('beacon', 'jobs.aiVisibility.run');
     }
 }

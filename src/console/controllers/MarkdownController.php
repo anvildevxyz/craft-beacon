@@ -92,6 +92,17 @@ class MarkdownController extends Controller
                     $entryQuery->limit($limit);
                 }
                 $elementIds = $entryQuery->ids();
+
+                // Issue #96: Beacon also exports entries outside the allowlist
+                // whose AI Markdown override is "include".
+                if ($sectionFilter === null && $allowlist !== [] && ($limit === null || count($elementIds) < $limit)) {
+                    foreach ($plugin->geoMarkdownExport->exportedEntries($siteId, $allowlist) as $entry) {
+                        if ($limit !== null && count($elementIds) >= $limit) {
+                            break;
+                        }
+                        $elementIds[] = (int) $entry->id;
+                    }
+                }
             }
 
             if ($wantProducts) {
@@ -129,6 +140,8 @@ class MarkdownController extends Controller
                 }
                 $markdown = $plugin->geoMarkdownExport->exportElement($element);
                 if ($markdown === null) {
+                    // Same as GenerateGeoMarkdownJob: a stored row of a skipped element is stale.
+                    $plugin->geoMarkdownStore->clear($siteId, (int) $elementId);
                     $totalSkipped++;
                     continue;
                 }

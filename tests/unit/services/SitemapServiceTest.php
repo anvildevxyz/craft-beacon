@@ -122,4 +122,17 @@ class SitemapServiceTest extends TestCase
         $this->assertSame(50000, $service->effectiveMaxUrlsPerFile(120000));
         $this->assertSame(500, $service->effectiveMaxUrlsPerFile(500));
     }
+
+    public function testRenderIndexOmitsMissingOrEmptyLastmod(): void
+    {
+        $xml = (new SitemapService())->renderIndex([
+            ['url' => 'https://example.com/sitemap-1.xml', 'lastmod' => '2026-04-30T12:00:00+00:00'],
+            ['url' => 'https://example.com/sitemap-products.xml', 'lastmod' => null],
+            ['url' => 'https://example.com/sitemap-catalog.xml'],
+        ]);
+
+        $this->assertSame(1, substr_count($xml, '<lastmod>'));
+        $this->assertStringContainsString("<loc>https://example.com/sitemap-products.xml</loc>\n  </sitemap>", $xml);
+        $this->assertStringContainsString("<loc>https://example.com/sitemap-catalog.xml</loc>\n  </sitemap>", $xml);
+    }
 }

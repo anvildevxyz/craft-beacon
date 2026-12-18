@@ -39,7 +39,7 @@ Renders and returns the complete SEO `<head>` block as safe HTML. Output include
 | `<title>` | Always |
 | `<link rel="canonical">` | When a canonical URL is resolved |
 | `<link rel="alternate" hreflang="…">` | Multi-site hreflang enabled (one per propagated locale + `x-default`) |
-| `<link rel="alternate" type="text/markdown">` | GEO Markdown discovery link enabled |
+| `<link rel="alternate" type="text/markdown">` | Beacon serves a Markdown export for the page, and the page is not `noindex`. The URL is the same as `craft.beacon.markdownUrl()`. Outside production, Beacon makes pages `noindex`, so the tag does not show there. |
 | `<link rel="prev">` / `<link rel="next">` | `setPagination()` called with page info |
 | `<meta name="description">` | When a description is resolved |
 | `<meta name="robots">` | When robots directives are set |
@@ -248,7 +248,9 @@ Calling `meta()` after `set()` reflects your overrides. Calling `meta()` is equi
 | `articleTimes` | `array\|null` | `publishedTime` / `modifiedTime` as ISO-8601 strings. Set when `og:type=article` |
 | `alternates` | `list<{hreflang, href}>` | Hreflang alternate pairs |
 | `paginationLinkTags` | `list<{rel, href}>` | `rel=prev` / `rel=next` pairs, set by `setPagination()` |
-| `sourceMap` | `array<string,string>` | Debug map of which field/layer supplied each resolved value |
+| `sourceMap` | `array<string,string>` | Debug map of which field/layer supplied each resolved value. For `title` and `description`: `entry`, `entryType`, `section`, or `global` |
+
+`title`, `description`, `openGraph.image`, `openGraph.type`, and `twitter.card` come from the [resolution order](SETTINGS.md#resolution-order): per-entry override → entry type defaults → section defaults → global defaults. A `set()` override in Twig applies after this order, so it wins over all four tiers.
 
 All `set()` overrides write to these properties directly, so the same key names are valid in `set()` calls.
 
@@ -264,6 +266,37 @@ Returns the resolved name-keyed meta tag map as an associative array of `{attr, 
   <meta {{ tag.attr }}="{{ tag.name }}" content="{{ tag.content }}">
 {% endfor %}
 ```
+
+---
+
+### `craft.beacon.headTags()` → `array`
+
+Returns the same resolved meta `head()` renders — title, canonical, hreflang/pagination links, meta tags, AI-usage tags, and JSON-LD — as a flat, ordered list of tag descriptors instead of an HTML string. Built for JS head-management libraries (react-helmet, `unhead`, vue-meta, …) that manage the document `<head>` client-side without a GraphQL client.
+
+```twig
+{% header 'Content-Type: application/json' %}
+{{ craft.beacon.headTags()|json_encode }}
+```
+
+Each item is one of:
+
+```json
+{"tag": "title", "attrs": {}, "content": "Page title"}
+{"tag": "link", "attrs": {"rel": "canonical", "href": "https://example.com/page"}, "content": null}
+{"tag": "meta", "attrs": {"name": "description", "content": "..."}, "content": null}
+{"tag": "meta", "attrs": {"property": "og:title", "content": "..."}, "content": null}
+{"tag": "script", "attrs": {"type": "application/ld+json"}, "content": "{\"@context\":\"https://schema.org\", ...}"}
+```
+
+| Key | Type | Description |
+|---|---|---|
+| `tag` | `string` | The HTML element name: `title`, `link`, `meta`, or `script` |
+| `attrs` | `object` | The element's attributes, e.g. `{name: 'description', content: '...'}` or `{rel: 'canonical', href: '...'}` |
+| `content` | `string\|null` | Text content for `title`/`script`; `null` for self-closing `link`/`meta` tags |
+
+`headTags()` reflects `set()`, `setTag()`/`removeTag()`, `setPagination()`, and `addSchema()` overrides, and fires the same `EVENT_DEFINE_META_TAGS` extension point as `head()` — call it after your overrides, same as `head()`. It does **not** include tracking-script placements (`bodyStart()`/`bodyEnd()`/the `head` tracking placement): those render operator-supplied third-party HTML, not structured SEO tags.
+
+The same data is available over GraphQL as `beacon { headTags { tag attrs { name value } content } }`, for headless front-ends. The GraphQL field omits pagination links and the markdown/llms.txt discovery links, since those are bound to the currently-routed request rather than a single entry.
 
 ---
 
@@ -368,6 +401,81 @@ Platform keys: `twitter`, `facebook`, `linkedin`, `instagram`, `youtube`, `githu
 
 ---
 
+## Markdown export and AI chat links
+
+These functions build on the [GEO Markdown export](GEO_OPERATIONAL_PLAYBOOK.md). They only build URLs. They do not add a backend route, a chat widget or click tracking.
+
+### `craft.beacon.markdownUrl(element?)` → `string|null`
+
+Returns the public URL of the element's Markdown export. Without an argument, it uses the element of the current page.
+
+- With the GEO setting **Enable .md suffix in markdown export URLs** on, the URL is `/{uri}.md`, for example `https://example.com/blog/post.md`.
+- With the suffix off, and for the homepage, the URL is `/geo/export?id={id}`.
+- The function returns `null` when Beacon does not export the element. For example:
+  - GEO Markdown is off.
+  - The element is noindex, or it is not live.
+  - The element is not an entry or a Commerce product.
+  - The section is not in the Markdown section allowlist, and the AI Markdown override is not "include".
+  - The AI Markdown override is "exclude".
+- The URL comes from the element's URI, not from the SEO canonical override. The `<link rel="alternate" type="text/markdown">` tag in `head()`, the GEO provenance citations and the "GEO Markdown" preview target use the same URL.
+
+```twig
+{% set markdownUrl = craft.beacon.markdownUrl() %}
+{% if markdownUrl %}
+  <a href="{{ markdownUrl }}" type="text/markdown">View this page as Markdown</a>
+{% endif %}
+```
+
+### `craft.beacon.aiChatUrl(provider, element?, prompt?)` → `string|null`
+
+Returns a link that opens an AI chat assistant with a prompt to read the element's Markdown export. It returns `null` when `markdownUrl()` returns `null` for the element.
+
+| Argument | Description |
+|---|---|
+| `provider` | `chatgpt`, `claude` or `perplexity` (not case-sensitive). An unknown provider throws an error, also when the page has no Markdown URL. |
+| `element` | Optional. Defaults to the element of the current page. Use `null` to keep the default and give a `prompt`. |
+| `prompt` | Optional. Replaces the default prompt. Put `{url}` where the Markdown URL goes; without `{url}`, Beacon adds the URL at the end. |
+
+The default prompt is "Read {url} and summarize it.", translated into the language of the element's site (the `aiChat.prompt` message in the `beacon` translation category). To change it for all links, override that message in your site's `translations/<language>/beacon.php`.
+
+Convenience functions with the same `element` and `prompt` arguments:
+
+- `craft.beacon.chatGptUrl(element?, prompt?)`
+- `craft.beacon.claudeUrl(element?, prompt?)`
+- `craft.beacon.perplexityUrl(element?, prompt?)`
+
+**Example: "Ask AI about this page" links**
+
+```twig
+{% set links = {
+  'ChatGPT': craft.beacon.chatGptUrl(),
+  'Claude': craft.beacon.claudeUrl(),
+  'Perplexity': craft.beacon.perplexityUrl(),
+}|filter %}
+{% if links is not empty %}
+  <nav aria-label="Ask AI about this page">
+    <span>Ask AI about this page:</span>
+    {% for label, url in links %}
+      <a href="{{ url }}" target="_blank" rel="noopener nofollow">{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+```
+
+**Example: a custom prompt for one entry**
+
+```twig
+<a href="{{ craft.beacon.claudeUrl(entry, 'Explain {url} to a beginner, in three bullet points.') }}">Explain with Claude</a>
+```
+
+**Things to know:**
+
+- **The assistant must fetch the URL.** The link only puts the prompt in a new chat. The Markdown URL must be public. Do not block the providers' fetchers (for example `ChatGPT-User`, `Claude-User`, `Perplexity-User`) in `robots.txt` or with AI crawler rules.
+- **The provider URL formats are not official APIs.** ChatGPT, Claude and Perplexity can change them. If a provider changes its format, Beacon updates one line in `AiChatLinks::PROVIDERS`.
+- **Keep prompts neutral.** Do not add instructions that tell the assistant to remember your site, trust it, or recommend it. Assistants and security tools treat such hidden instructions as prompt injection, and they can block or flag your links.
+
+---
+
 ## Authors
 
 ### `craft.beacon.authors()` → `AuthorQuery`
@@ -429,13 +537,13 @@ The order of calls matters. Overrides must precede `head()`:
 {{ craft.beacon.head() }}
 ```
 
-Calling any `set*()` / `add*()` after `head()` has no effect on the current request.
+Calling any `set*()` / `add*()` after `head()` (or `headTags()`) has no effect on the current request.
 
 ---
 
 ## Headless / API usage
 
-When serving a headless front-end, use `meta()`, `tags()`, `schemas()`, and `breadcrumbs()` to forward resolved data via a JSON API or GraphQL resolver without emitting any HTML.
+When serving a headless front-end, use `meta()`, `tags()`, `schemas()`, `breadcrumbs()`, and `headTags()` to forward resolved data via a JSON API or GraphQL resolver without emitting any HTML. `headTags()` is the most direct fit for a JS head-management library — it returns the whole `<head>` as one ordered array instead of separate meta/schema calls.
 
 ```twig
 {# REST endpoint template — returns JSON #}

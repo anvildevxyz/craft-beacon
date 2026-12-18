@@ -45,7 +45,7 @@ class BeaconRedirectType extends BeaconObjectType
             ],
             'source' => [
                 'type' => Type::nonNull(Type::string()),
-                'description' => 'Origin tag: `manual`, `auto-slug`, `csv-import`, or `manual-element`.',
+                'description' => 'Origin tag: `manual`, `auto-slug`, `csv-import`, `retour-import`, or `manual-element`.',
             ],
             'sortOrder' => ['type' => Type::nonNull(Type::int())],
             'elementId' => [

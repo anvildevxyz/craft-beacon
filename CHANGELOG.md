@@ -1,5 +1,82 @@
 # Changelog — Beacon
 
+## 1.9.0 — 2026-12-10
+
+### Added
+- `Plugin::EVENT_REGISTER_SITEMAPS` lets another plugin or module register a standalone sitemap. Beacon serves it at `sitemap-{handle}.xml`, with its own document. Beacon does not merge its entries into `sitemap.xml`. Each sitemap can have a `Sitemap:` line in `robots.txt` and an entry in the `sitemap.xml` index. `EVENT_REGISTER_SITEMAP_URLS` does not change. See [Recipe 11](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/EXTENSIBILITY_COOKBOOK.md#recipe-11-register-a-standalone-sitemap). ([#62](https://github.com/anvildevxyz/craft-beacon/issues/62))
+- Twig functions for "Ask AI about this page" links: `craft.beacon.aiChatUrl(provider, element?, prompt?)`, with `chatGptUrl()`, `claudeUrl()` and `perplexityUrl()`. Each link opens the assistant with a prompt to read the page's Markdown export. The default prompt is in the language of the element's site. See [Twig API](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/TWIG_API.md#markdown-export-and-ai-chat-links). ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
+- `craft.beacon.markdownUrl(element?)` returns the URL of an element's Markdown export, or `null` when Beacon does not export the element. ([#60](https://github.com/anvildevxyz/craft-beacon/issues/60))
+
+### Changed
+- The `<link rel="alternate" type="text/markdown">` tag and `Link` header, the GEO provenance citations and the "GEO Markdown" preview target use the same URL as `craft.beacon.markdownUrl()`. The URL comes from the entry URI, not from the SEO canonical override. When the `.md` suffix is off, and on the homepage, the alternate tag now shows with `/geo/export?id=…`. Commerce product pages get the tag when the Commerce Markdown export is on. In Live Preview, a draft gets the URL of its live entry. The `rel="describedby"` link to `llms.txt` still shows only with the alternate tag. ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
+- `BeaconVariable::isHomepageEntryUri()` is deprecated. Use `GeoMarkdownExportService::isHomepageUri()`.
+
+### Fixed
+- Beacon no longer advertises a Markdown export that gives a 404. This applies to: ([#86](https://github.com/anvildevxyz/craft-beacon/issues/86))
+  - entries outside the section allowlist,
+  - entries with the AI Markdown override "exclude",
+  - the provenance citations when GEO Markdown is off.
+- On sites without pretty URLs, the alternate tag no longer points to `index.php.md?p=…`.
+- Beacon no longer serves stored Markdown for an element that it no longer exports. Before, Beacon still served a stored row after an operator removed the section from the allowlist or turned GEO Markdown off. `/geo/export?id=…` now gives 404 when GEO Markdown is off, the same as `/{uri}.md`. `craft beacon/markdown/generate --sync` now deletes the stored row of an element that it skips, the same as the queue job. ([#88](https://github.com/anvildevxyz/craft-beacon/issues/88))
+- Stored GEO Markdown no longer keeps old content after a setting that shapes the Markdown changes, for example the excerpt length or full-page render. Each stored row now records a fingerprint of these settings, the section front matter, the site URL and the Beacon version. Beacon rebuilds a row with another fingerprint on the next request. Run `craft up` for the new column. After the update, Beacon rebuilds each existing row one time; to do this ahead of traffic, run `craft beacon/markdown/generate`. ([#90](https://github.com/anvildevxyz/craft-beacon/issues/90))
+- `llms.txt` no longer keeps old page descriptions after a change to the entry type defaults. A save of the plugin settings now clears the `llms.txt` render cache when these defaults change. ([#93](https://github.com/anvildevxyz/craft-beacon/issues/93))
+- A save of the plugin settings now also clears the schemamap cache when an identity setting changes, for example the organization name or the social profiles. Before, the schemamap was out of date for up to 30 minutes. ([#93](https://github.com/anvildevxyz/craft-beacon/issues/93))
+- The "GEO Markdown coverage" widget now uses the same rule as the Markdown export. It no longer counts entries that Beacon does not export, for example noindex entries or entries with the AI Markdown override "exclude". It now counts entries with the override "include" outside the allowlist, and Commerce products. Only the rows that Beacon serves count as generated: a row with an old settings fingerprint waits for a rebuild. ([#91](https://github.com/anvildevxyz/craft-beacon/issues/91))
+- `craft beacon/markdown/generate` now also builds the entries outside the section allowlist whose AI Markdown override is "include". Before, these entries got Markdown only on their first request. `--section` still limits the command to that section, and `--limit` counts these entries too. To find these entries, the command loads the live entries outside the allowlist, so a run on a large site takes longer. ([#96](https://github.com/anvildevxyz/craft-beacon/issues/96))
+- The "Queue depth" of the "GEO Markdown coverage" widget now counts the Markdown jobs in every language. Before, it showed 0 when the jobs were pushed in a language other than English. The Markdown and AI visibility jobs now store their description as a message key, and the CP queue shows it in the language of each user. The count no longer includes failed jobs, and it is no longer cached. Jobs that are already in the queue when you update do not count. ([#97](https://github.com/anvildevxyz/craft-beacon/issues/97))
+- For the homepage entry, the "GEO Markdown" preview target pointed to `https://example.com.md`, a different domain. It now uses `/geo/export?id=…`.
+
+### Upgrade notes
+- This release adds a database column. Run `php craft up` after you update, or apply the pending migration from the control panel. After the update, Beacon rebuilds each stored GEO Markdown row one time, on its next request. To do this ahead of traffic, run `php craft beacon/markdown/generate`.
+- A CDN can still serve its copy of `llms.txt` or `schemamap.json` for up to 30 minutes (`max-age=1800`). To update it at once, purge the `beacon-llms` or `beacon-schemamap` cache tag.
+- Jobs that are already in the queue when you update do not count in the "Queue depth" of the coverage widget until they run.
+
+## 1.8.2 — 2026-12-04
+
+### Fixed
+- The GraphQL mutation `beaconTrack404` logs a URI with and without a trailing slash as one entry in the 404 log. Existing duplicate entries stay until you handle them or the log cleanup removes them.
+- A 404 without a referer no longer removes the referer that the 404 log already has.
+- Regex redirects without a trailing slash, such as `^/old$`, match GraphQL requests for `/old/`.
+
+## 1.8.1 — 2026-12-04
+
+### Fixed
+- Exact and glob redirects with a trailing slash in the source, such as `/old/`, now match. Before, they returned a 404. An update also corrects existing redirects. If a corrected redirect would replace one that works, the update disables it and lists it in the migration output. ([#76](https://github.com/anvildevxyz/craft-beacon/issues/76))
+
+### Changed
+- The GraphQL query `beaconResolveRedirect` and the mutation `beaconTrack404` ignore a trailing slash in the URI when they match exact and glob redirects.
+
+### Upgrade note
+- This release changes existing redirects in the database. Run `php craft up` after you update, or apply the pending migration from the control panel.
+
+## 1.8.0 — 2026-12-03
+
+### Added
+- **Entry type defaults** for SEO meta. Per section and entry type, pick the Plain Text or CKEditor field that feeds the SEO title and description, the Assets field that feeds the social image, and a default Open Graph type and Twitter card. Edit them under **Settings → Content**. The resolution order is now: per-entry override → entry type defaults → section defaults → global defaults. A mapped title field replaces the `{title}` token, so the title template still applies; it is shortened to 70 characters. Sites without entry type defaults see no change. ([#61](https://github.com/anvildevxyz/craft-beacon/issues/61))
+- Feeds, `llms.txt`, the MCP and WebMCP tools, and the GEO Markdown excerpt fallback use the mapped description field when the SEO field has no description. ([#61](https://github.com/anvildevxyz/craft-beacon/issues/61))
+- `php craft beacon/redirects/import-retour` imports the redirects of the Retour plugin. Use `--dry-run` to see the result first. Redirects that Beacon cannot match are skipped and listed with a reason. See [Retour import](https://github.com/anvildevxyz/craft-beacon/blob/main/docs/RETOUR_IMPORT.md).
+
+### Changed
+- When the social image asset has no public URL or is an SVG, Beacon now uses the next image source (entry image → entry type defaults image → default social image), instead of outputting no image or an SVG that Open Graph and Twitter cards do not support.
+
+### Fixed
+- A regex redirect with an optional last group no longer sends visitors to a URL with a literal `$1` when that group does not match.
+- A redirect never sends visitors to the URL that they requested. Before, such a redirect was endless.
+- Regex redirects with a named group work. Before, they returned a 404.
+- On servers that send the path in the query string, such as Apache with the standard Craft `.htaccess`, redirects no longer add `?p=…` to the target, and redirects with a query string in the source match.
+
+### Upgrade note
+- This release adds a database column. Run `php craft up` after you update, or apply the pending migration from the control panel.
+
+## 1.7.0 — 2026-12-02
+
+### Added
+- `craft.beacon.headTags()` returns the same meta `head()` renders as a flat, ordered list of tag descriptors (`{tag, attrs, content}`) instead of an HTML string, for JS head-management libraries (react-helmet, `unhead`, vue-meta, …) that manage the document `<head>` client-side. The same data is queryable via GraphQL as `beacon { headTags { tag attrs { name value } content } }`. ([#63](https://github.com/anvildevxyz/craft-beacon/issues/63))
+- GEO: an opt-in, unauthenticated browser-side AI-agent tools script, served at `/webmcp.js` per site. Exposes read-only tools — search site content (scoped to the sitemap's included sections), fetch a page's structured content (title, description, GEO Markdown), and list public sections — for an AI agent running in a visitor's browser. `navigateTo` is purely client-side with a same-origin check; no tool can write or mutate data. The script registers the four tools with the browser's WebMCP API (`document.modelContext.registerTool()`) when available, and `craft.beacon.head()` adds the `<script>` tag automatically while the feature is on. Off by default; enable per site under **Crawlers → WebMCP**. ([#59](https://github.com/anvildevxyz/craft-beacon/issues/59))
+
+### Upgrade note
+- This release adds a database table. Run `php craft up` after you update, or apply the pending migration from the control panel.
+
 ## 1.6.0 — 2026-11-08
 
 ### Added

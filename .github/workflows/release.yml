@@ -22,6 +22,12 @@ jobs:
           extensions: mbstring, pdo, pdo_mysql, intl, gd
           tools: composer:v2
 
+      - name: Check composer.lock is in sync with composer.json
+        # --no-plugins: the Craft/Yii installer plugins are not needed to
+        # compare the lock hash. A stale hash (for example after a `version`
+        # bump without `composer update --lock`) fails here.
+        run: composer validate --no-plugins --no-check-all --no-check-publish --check-lock
+
       - name: Install dependencies
         run: composer install --prefer-dist --no-progress
 

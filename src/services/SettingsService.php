@@ -2,17 +2,38 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\enums\RenderCacheType;
 use anvildev\beacon\helpers\Db;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\Json;
 use anvildev\beacon\helpers\RecordCache;
 use anvildev\beacon\models\Settings;
+use anvildev\beacon\Plugin;
 use anvildev\beacon\records\SettingsRecord;
 use Craft;
+use Throwable;
 use yii\base\Component;
 
+/**
+ * @phpstan-import-type MappingMap from EntryTypeMetaMapping
+ */
 class SettingsService extends Component
 {
     private ?Settings $cached = null;
+
+    /**
+     * Global settings that render-cached outputs read, and the output that reads each.
+     *
+     * @var array<string, RenderCacheType>
+     */
+    private const RENDER_CACHE_INPUTS = [
+        'entryTypeMetaDefaults' => RenderCacheType::LlmsTxt,
+        'organizationName' => RenderCacheType::Schemamap,
+        'organizationLogoAssetId' => RenderCacheType::Schemamap,
+        'identityType' => RenderCacheType::Schemamap,
+        'identityAdvanced' => RenderCacheType::Schemamap,
+        'socialProfiles' => RenderCacheType::Schemamap,
+    ];
 
     /**
      * Power-user knobs that admins set via `config/beacon.php` rather than
@@ -178,6 +199,7 @@ class SettingsService extends Component
             identityType: $this->normalizeIdentityType($record->identityType ?? null),
             identityAdvanced: $this->decodeIdentityAdvanced($record->identityAdvanced ?? null),
             sectionSeoDefaults: $this->decodeSectionSeoDefaults($record->sectionSeoDefaults),
+            entryTypeMetaDefaults: $this->decodeEntryTypeMetaDefaults($record->entryTypeMetaDefaults ?? null),
             metaCacheDuration: $this->normalizeMetaCacheDuration($record->metaCacheDuration ?? null),
             staleThresholdDays: (int) $record->staleThresholdDays,
             botLogRetentionDays: (int) $record->botLogRetentionDays,
@@ -335,6 +357,11 @@ class SettingsService extends Component
         $record->identityType = $this->normalizeIdentityType($settings->identityType);
         $record->identityAdvanced = Json::encode($settings->identityAdvanced);
         $record->sectionSeoDefaults = Json::encode($settings->sectionSeoDefaults);
+        // The column arrives with m261202_000001; a save that runs before the
+        // migration (console, queue) must not fail on it.
+        if ($record->hasAttribute('entryTypeMetaDefaults')) {
+            $record->entryTypeMetaDefaults = Json::encode($settings->entryTypeMetaDefaults);
+        }
         $record->metaCacheDuration = $this->normalizeMetaCacheDuration($settings->metaCacheDuration);
         $record->staleThresholdDays = $settings->staleThresholdDays;
         $record->botLogRetentionDays = $settings->botLogRetentionDays;
@@ -375,9 +402,50 @@ class SettingsService extends Component
         $record->aiUsagePolicyUrl = $settings->aiUsagePolicyUrl;
         $record->mcpEnabled = $settings->mcpEnabled;
         $record->dateUpdated = Db::now();
+        $changedOutputs = $this->renderCachesToClear($record);
         $record->save(false);
 
         $this->cached = $settings;
+        // Best effort, like the cache writes: the settings are already saved.
+        foreach ($changedOutputs as $type) {
+            try {
+                Plugin::$plugin?->renderCache->flush(null, $type);
+            } catch (Throwable $e) {
+                Craft::warning('Beacon: render cache flush failed after a settings save: ' . $e->getMessage(), 'beacon');
+            }
+        }
+    }
+
+    /**
+     * The render-cached outputs that read a changed setting (issue #93). Other
+     * outputs read per-site settings, whose saves invalidate them. The values are
+     * compared as strings, because the database returns IDs as strings.
+     *
+     * @return list<RenderCacheType>
+     */
+    private function renderCachesToClear(SettingsRecord $record): array
+    {
+        $types = [];
+        foreach (self::RENDER_CACHE_INPUTS as $attribute => $type) {
+            // entryTypeMetaDefaults is missing before m261202_000001 runs.
+            if ($record->hasAttribute($attribute) && (string) $record->getOldAttribute($attribute) !== (string) $record->getAttribute($attribute)) {
+                $types[$type->value] = $type;
+            }
+        }
+        return array_values($types);
+    }
+
+    /**
+     * Decodes the stored entry-type meta mapping. Rows are normalized through
+     * {@see EntryTypeMetaMapping::normalizeMap()}, so stale or hand-edited
+     * values outside the allowed sets are dropped.
+     *
+     * @param array<mixed, mixed>|string|null $raw
+     * @return MappingMap
+     */
+    private function decodeEntryTypeMetaDefaults(array|string|null $raw): array
+    {
+        return EntryTypeMetaMapping::normalizeMap(Json::decodeAssoc($raw) ?? []);
     }
 
     /**

@@ -5,6 +5,8 @@ namespace anvildev\beacon\jobs;
 use anvildev\beacon\integrations\CommerceIntegration;
 use anvildev\beacon\Plugin;
 use Craft;
+use craft\db\Query;
+use craft\i18n\Translation;
 use craft\queue\BaseJob;
 
 /**
@@ -17,6 +19,8 @@ use craft\queue\BaseJob;
  */
 class GenerateGeoMarkdownJob extends BaseJob
 {
+    private const DESCRIPTION = 'jobs.geoMarkdown.generating.geo.markdown.element';
+
     public int $siteId = 0;
     public int $elementId = 0;
 
@@ -44,8 +48,32 @@ class GenerateGeoMarkdownJob extends BaseJob
         );
     }
 
+    /**
+     * The number of these jobs that wait in Craft's database queue. Failed jobs
+     * do not count, because they do not run again until someone retries them.
+     *
+     * The description is stored as a message key (Translation::prep()), so the
+     * match does not depend on the language of the request that pushed the job
+     * (issue #97). Jobs pushed before this change have a translated description
+     * and do not count.
+     *
+     * @since 1.9.0
+     */
+    public static function queuedCount(): int
+    {
+        // t9n:["beacon","jobs.geoMarkdown.generating.geo.markdown.element",{"id":…}]
+        $prefix = rtrim(Translation::prep('beacon', self::DESCRIPTION), ']');
+
+        return (int) (new Query())
+            ->from(['{{%queue}}'])
+            ->where(['like', 'description', $prefix . ',%', false])
+            ->andWhere(['fail' => false])
+            ->count();
+    }
+
     protected function defaultDescription(): ?string
     {
-        return Craft::t('beacon', 'jobs.geoMarkdown.generating.geo.markdown.element', ['id' => $this->elementId]);
+        // Craft translates the stored key for each CP user when it shows the queue.
+        return Translation::prep('beacon', self::DESCRIPTION, ['id' => $this->elementId]);
     }
 }

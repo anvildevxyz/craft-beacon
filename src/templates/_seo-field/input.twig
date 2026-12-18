@@ -16,6 +16,7 @@
     data-bp-entry-id="{{ entryId ?? '' }}"
     data-bp-site-id="{{ siteId ?? '' }}"
     data-bp-fallback="{{ fallback|json_encode }}"
+    data-bp-mapped-fields="{{ (mappedFields ?? {})|json_encode }}"
 >
     {% set sectionDefaults = sectionDefaults ?? {} %}
     {% set hasSectionTitle = (sectionDefaults.titleTemplate ?? '')|trim != '' %}
@@ -54,15 +55,7 @@
         {% endif %}
     </div>
     {% if not liteMode %}
-    <div class="beacon-source-line" data-bp-source-line="title">
-        {% if hasSectionTitle %}
-            <span>{{ 'seoField.inheriting.title.template.section.defaults.text'|t('beacon') }}</span>
-            <a href="{{ cpUrl('beacon/settings/content') }}" target="_blank" rel="noopener">{{ 'seoField.edit.section.defaults.text'|t('beacon') }} ↗</a>
-        {% else %}
-            <span>{{ 'seoField.inheriting.title.template.global.defaults.text'|t('beacon') }}</span>
-            <a href="{{ cpUrl('beacon/settings/general') }}" target="_blank" rel="noopener">{{ 'seoField.edit.global.defaults.text'|t('beacon') }} ↗</a>
-        {% endif %}
-    </div>
+    {{ include('beacon/_seo-field/_source-line', { which: 'title', hasSection: hasSectionTitle }, with_context = false) }}
     {% endif %}
 
     {{ forms.textareaField({
@@ -86,15 +79,7 @@
         {% endif %}
     </div>
     {% if not liteMode %}
-    <div class="beacon-source-line" data-bp-source-line="description">
-        {% if hasSectionDesc %}
-            <span>{{ 'seoField.inheriting.description.template.section.defaults.text'|t('beacon') }}</span>
-            <a href="{{ cpUrl('beacon/settings/content') }}" target="_blank" rel="noopener">{{ 'seoField.edit.section.defaults.text'|t('beacon') }} ↗</a>
-        {% else %}
-            <span>{{ 'seoField.inheriting.description.template.global.defaults.text'|t('beacon') }}</span>
-            <a href="{{ cpUrl('beacon/settings/general') }}" target="_blank" rel="noopener">{{ 'seoField.edit.global.defaults.text'|t('beacon') }} ↗</a>
-        {% endif %}
-    </div>
+    {{ include('beacon/_seo-field/_source-line', { which: 'description', hasSection: hasSectionDesc }, with_context = false) }}
     {% endif %}
 
     {% if not liteMode %}

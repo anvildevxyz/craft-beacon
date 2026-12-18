@@ -46,7 +46,7 @@ class BeaconRedirectQueries extends BaseQuery
                 'type' => Type::nonNull(Type::listOf(Type::nonNull(BeaconRedirectType::getType()))),
                 'args' => [
                     'siteId' => ['type' => Type::int(), 'description' => 'Filter by siteId. Omit to include all sites + all-sites rules.'],
-                    'source' => ['type' => Type::string(), 'description' => 'Filter by origin: manual / auto-slug / csv-import / manual-element.'],
+                    'source' => ['type' => Type::string(), 'description' => 'Filter by origin: manual / auto-slug / csv-import / retour-import / manual-element.'],
                     'type' => ['type' => Type::string(), 'description' => 'Filter by rule type (exact / glob / regex / custom).'],
                     'enabled' => ['type' => Type::boolean()],
                     'search' => ['type' => Type::string(), 'description' => 'Substring match on sourceUri or targetUri.'],

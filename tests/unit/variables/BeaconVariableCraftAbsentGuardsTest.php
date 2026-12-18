@@ -111,4 +111,20 @@ class BeaconVariableCraftAbsentGuardsTest extends TestCase
         $method->setAccessible(true);
         return $method->invokeArgs($obj, $args);
     }
+
+    public function testMarkdownAndAiChatUrlsReturnNull(): void
+    {
+        $variable = new BeaconVariable();
+        $this->assertNull($variable->markdownUrl());
+        $this->assertNull($variable->aiChatUrl('claude'));
+        $this->assertNull($variable->chatGptUrl());
+        $this->assertNull($variable->claudeUrl());
+        $this->assertNull($variable->perplexityUrl());
+    }
+
+    public function testAiChatUrlRejectsAnUnknownProviderEvenWithoutAMarkdownUrl(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        (new BeaconVariable())->aiChatUrl('gemini');
+    }
 }

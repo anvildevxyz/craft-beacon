@@ -13,6 +13,7 @@ Three public endpoints + one per-entry export:
 | `ads.txt` | `GET /ads.txt` | per-site, CP at `/admin/beacon/crawlers/ads-txt` |
 | GEO Markdown export | `GET /geo/export?id=<entryId>` or `GET /<entry-uri>.md` | global, Settings → GEO Markdown |
 | AI crawler rules | merged into `robots.txt` | `/admin/beacon/crawlers/ai-crawlers` |
+| WebMCP (browser-side agent tools) | `GET /webmcp.js` | per-site, CP at `/admin/beacon/crawlers/webmcp` |
 
 The `.md` suffix route is opt-in via `geoMarkdownMdSuffixEnabled`. Without it, only the `?id=` form responds.
 
@@ -179,6 +180,10 @@ For high-traffic exports, Beacon caches generated Markdown in `{{%beacon_geo_mar
 - **Lazy:** First request generates + writes through. Subsequent reads hit the cache. Element save invalidates.
 - **Eager:** Run `php craft beacon/cache/regenerate-all` after a deploy. Warms llms.txt + sitemaps + the Markdown table.
 
+Beacon runs the export checks before it reads the table. If a settings change stops the export of an element, Beacon does not serve its stored row. Examples are the section allowlist and GEO Markdown off. The row stays in the table until you run `php craft beacon/markdown/clear`.
+
+Each row records a fingerprint of what built it. The fingerprint covers the Beacon version, the GEO Markdown content settings and the section front matter. It also covers the site URL and the token estimator. Values from `config/beacon.php` count too. When the fingerprint changes, Beacon rebuilds the row on the next request. To rebuild ahead of traffic, for example after an update, run `php craft beacon/markdown/generate`. A template change does not change the fingerprint: with `geoMarkdownFullPageRender` on, run `php craft beacon/markdown/clear` after it.
+
 If `geoMarkdownFullPageRender = true`, generation does a full Twig render. Plan budgets accordingly — eager warm of a 10k-entry site takes minutes.
 
 ## Phase 5 — Editorial governance
@@ -192,6 +197,12 @@ Recommended cadence:
 | Monthly | Re-read your AI use policy linked from the trust block |
 | Quarterly | Re-evaluate AI crawler ruleset — new bots ship constantly |
 | On content takedown | Element save invalidates Markdown — verify the `.md` is gone or rewritten |
+
+## Phase 6 — WebMCP (browser-side agent tools)
+
+Off by default. Enable at `/admin/beacon/crawlers/webmcp` to let an AI agent running in a visitor's browser call read-only `search` / `getPage` / `listSections` tools. It has no token and no write access — see [WebMCP configuration](WEBMCP.md) for the full tool reference and rate limits.
+
+Turn on **Sitemap** settings first: `searchContent` only returns entries from sitemap-included sections, so an unconfigured sitemap means empty search results even with WebMCP enabled.
 
 ## Compliance and privacy
 
@@ -223,6 +234,9 @@ curl -i -H 'Accept: text/markdown' https://example.com/docs/quickstart
 
 # Robots with AI rules
 curl -i https://example.com/robots.txt
+
+# WebMCP script (requires webmcp enabled for the site)
+curl -i https://example.com/webmcp.js
 ```
 
 Each surface logs to its own cache type. Hit the `php craft beacon/cache/regenerate-all` command to invalidate after schema changes.
@@ -230,5 +244,6 @@ Each surface logs to its own cache type. Hit the `php craft beacon/cache/regener
 ## See also
 
 - [llms.txt configuration](LLMS_TXT.md)
+- [WebMCP configuration](WEBMCP.md)
 - [Settings reference](SETTINGS.md)
 - [Extensibility cookbook](EXTENSIBILITY_COOKBOOK.md) — for custom Markdown render pipelines

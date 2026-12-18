@@ -11,5 +11,6 @@ enum RedirectSource: string
     case Manual = 'manual';
     case ManualElement = 'manual-element';
     case CsvImport = 'csv-import';
+    case RetourImport = 'retour-import';
     case AutoSlug = 'auto-slug';
 }

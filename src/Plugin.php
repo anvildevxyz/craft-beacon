@@ -66,6 +66,7 @@ use anvildev\beacon\services\RedirectMatcher;
 use anvildev\beacon\services\RedirectService;
 use anvildev\beacon\services\RedirectSuggestionEngine;
 use anvildev\beacon\services\RenderCacheService;
+use anvildev\beacon\services\RetourImporter;
 use anvildev\beacon\services\RobotsService;
 use anvildev\beacon\services\SchemaContextBuilder;
 use anvildev\beacon\services\SchemamapService;
@@ -78,6 +79,7 @@ use anvildev\beacon\services\SitemapService;
 use anvildev\beacon\services\SiteSettingsService;
 use anvildev\beacon\services\TrackingProviderRegistry;
 use anvildev\beacon\services\TrackingService;
+use anvildev\beacon\services\WebMcpService;
 use anvildev\beacon\services\WikidataService;
 use anvildev\beacon\tracking\providers\CustomScriptProvider;
 use anvildev\beacon\tracking\providers\FacebookPixelProvider;
@@ -157,6 +159,7 @@ use yii\base\Event;
  * @property-read RedirectMatcher $redirectMatcher
  * @property-read RedirectService $redirects
  * @property-read RedirectImporter $redirectImporter
+ * @property-read RetourImporter $retourImporter
  * @property-read Redirect404LogService $redirect404Log
  * @property-read RedirectSuggestionEngine $redirectSuggestions
  * @property-read ShortLinkService $shortLinks
@@ -185,6 +188,7 @@ use yii\base\Event;
  * @property-read McpService $mcp
  * @property-read McpTokenService $mcpTokens
  * @property-read WikidataService $wikidata
+ * @property-read WebMcpService $webMcp
  * @property-read \anvildev\beacon\services\Links $links
  */
 class Plugin extends BasePlugin
@@ -195,6 +199,16 @@ class Plugin extends BasePlugin
      * Event class: {@see \anvildev\beacon\events\RegisterSitemapUrlsEvent}
      */
     public const EVENT_REGISTER_SITEMAP_URLS = 'registerSitemapUrls';
+
+    /**
+     * Register standalone sitemaps, each with its own `sitemap-{handle}.xml`
+     * route and document. Their entries are not merged into `sitemap.xml`.
+     *
+     * Event class: {@see \anvildev\beacon\events\RegisterSitemapsEvent}
+     *
+     * @since 1.9.0
+     */
+    public const EVENT_REGISTER_SITEMAPS = 'registerSitemaps';
 
     /**
      * Fires before Beacon resolves an entry's meta, letting listeners pre-seed or
@@ -245,7 +259,7 @@ class Plugin extends BasePlugin
 
     public bool $hasCpSettings = false;
     public bool $hasCpSection = true;
-    public string $schemaVersion = '1.3.0';
+    public string $schemaVersion = '1.9.0';
     public $controllerNamespace = 'anvildev\\beacon\\controllers';
 
     /**
@@ -335,6 +349,7 @@ class Plugin extends BasePlugin
             'redirectMatcher' => RedirectMatcher::class,
             'redirects' => fn() => new RedirectService(self::$plugin->redirectMatcher),
             'redirectImporter' => RedirectImporter::class,
+            'retourImporter' => RetourImporter::class,
             'redirect404Log' => fn() => new Redirect404LogService(self::$plugin->botRegistry),
             'redirectSuggestions' => RedirectSuggestionEngine::class,
             'shortLinks' => ShortLinkService::class,
@@ -360,6 +375,7 @@ class Plugin extends BasePlugin
             'tokenEstimator' => HeuristicTokenEstimator::class,
             'wikidata' => WikidataService::class,
             'links' => Links::class,
+            'webMcp' => WebMcpService::class,
         ]);
 
         Craft::$app->getProjectConfig()
@@ -554,6 +570,7 @@ class Plugin extends BasePlugin
                     'beacon/crawlers/robots' => 'beacon/robots-settings/index',
                     'beacon/crawlers/humans-txt' => 'beacon/humans-settings/index',
                     'beacon/crawlers/ads-txt' => 'beacon/ads-settings/index',
+                    'beacon/crawlers/webmcp' => 'beacon/web-mcp-settings/index',
                     'beacon/tracking' => 'beacon/tracking/index',
                     'beacon/tracking/new' => 'beacon/tracking/edit',
                     'beacon/tracking/<uid:[\w-]+>' => 'beacon/tracking/edit',
@@ -594,6 +611,10 @@ class Plugin extends BasePlugin
                     '.well-known/tdmrep.json' => 'beacon/tdm-rep/index',
                     'humans.txt' => 'beacon/humans-txt/index',
                     'ads.txt' => 'beacon/ads-txt/index',
+                    'webmcp.js' => 'beacon/web-mcp/index',
+                    'beacon/webmcp/search' => 'beacon/web-mcp/search',
+                    'beacon/webmcp/page' => 'beacon/web-mcp/page',
+                    'beacon/webmcp/sections' => 'beacon/web-mcp/sections',
                     'geo/export' => 'beacon/geo-export/index',
                     'beacon/mcp' => 'beacon/mcp/index',
                     'beacon/schemamap.json' => 'beacon/schemamap/index',
@@ -603,6 +624,17 @@ class Plugin extends BasePlugin
                 ];
                 if (self::$plugin->settings->get()->geoMarkdownMdSuffixEnabled) {
                     $event->rules['<uri:.+>.md'] = 'beacon/geo-export/md';
+                }
+                // One exact route per registered handle, so unregistered
+                // `sitemap-*.xml` paths still reach the site's own templates.
+                // Only sitemap requests fire the event, not every page view.
+                $request = Craft::$app->getRequest();
+                $path = $request instanceof \craft\web\Request ? $request->getPathInfo() : '';
+                if (str_starts_with($path, 'sitemap-') && str_ends_with($path, '.xml')) {
+                    $customHandles = array_keys($this->sitemap->customSitemaps(Craft::$app->getSites()->getCurrentSite()));
+                    if ($customHandles !== []) {
+                        $event->rules['sitemap-<handle:' . implode('|', $customHandles) . '>.xml'] = 'beacon/sitemap/custom';
+                    }
                 }
             }
         );
@@ -1048,23 +1080,14 @@ class Plugin extends BasePlugin
                 if (!$entry instanceof Entry) {
                     return;
                 }
-                $settings = self::$plugin->settings->get();
-                if (!$settings->geoMarkdownEnabled) {
-                    return;
-                }
-                $handle = $entry->getSection()?->handle ?? '';
-                if ($settings->geoMarkdownSectionAllowlist !== [] && !in_array($handle, $settings->geoMarkdownSectionAllowlist, true)) {
-                    return;
-                }
-                $url = $entry->getUrl();
-                if (!is_string($url) || $url === '') {
+                // A draft previews the export of its live entry (see markdownUrl()).
+                $url = self::$plugin->geoMarkdownExport->markdownUrl($entry);
+                if ($url === null) {
                     return;
                 }
                 $event->previewTargets[] = [
                     'label' => Craft::t('beacon', 'plugin.geo.markdown'),
-                    'url' => $settings->geoMarkdownMdSuffixEnabled
-                        ? rtrim($url, '/') . '.md'
-                        : '/geo/export?id=' . (int) $entry->id,
+                    'url' => $url,
                 ];
             }
         );
@@ -1234,7 +1257,7 @@ class Plugin extends BasePlugin
 
         try {
             $uri = '/' . trim($request->getPathInfo(), '/');
-            $qs = $request->getQueryString();
+            $qs = $request->getQueryStringWithoutPath();
             if ($qs !== '') {
                 $uri .= '?' . $qs;
             }

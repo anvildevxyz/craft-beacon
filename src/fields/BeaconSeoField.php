@@ -4,6 +4,7 @@ namespace anvildev\beacon\fields;
 
 use anvildev\beacon\gql\types\SeoFieldValueType;
 use anvildev\beacon\helpers\EntitySchema;
+use anvildev\beacon\helpers\EntryTypeMetaMapping;
 use anvildev\beacon\helpers\GeoScoreScope;
 use anvildev\beacon\helpers\RobotsDirectives;
 use anvildev\beacon\helpers\SeoFieldReader;
@@ -190,6 +191,10 @@ class BeaconSeoField extends Field implements SeoFieldInterface
             'entryId' => $entryForSchema?->id,
             'siteId' => $entryForSchema?->siteId,
             'fallback' => $fallback,
+            // The live preview sends the unsaved values of these fields.
+            'mappedFields' => $entryForSchema !== null
+                ? EntryTypeMetaMapping::rowFor(($settings ?? Plugin::$plugin->settings->get())->entryTypeMetaDefaults, $entryForSchema) ?? []
+                : [],
             'resolveUrl' => UrlHelper::actionUrl('beacon/seo-field/resolve-fallback'),
             'entitySearchUrl' => UrlHelper::actionUrl('beacon/entities/search'),
         ]);

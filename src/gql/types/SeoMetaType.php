@@ -54,6 +54,10 @@ class SeoMetaType extends BeaconObjectType
                 'type' => Type::nonNull(Type::listOf(Type::nonNull(SchemaNodeType::getType()))),
                 'description' => 'Structured JSON-LD with typed projections for Article, Product, and BreadcrumbList plus raw JSON passthrough.',
             ],
+            'headTags' => [
+                'type' => Type::nonNull(Type::listOf(Type::nonNull(HeadTagType::getType()))),
+                'description' => 'Flat, ordered list of <head> tag descriptors (title/link/meta/script) — the same data `craft.beacon.headTags()` returns, for JS head-management libraries. Unlike the Twig helper, excludes pagination links and the markdown/llms.txt discovery links, which are bound to the current request rather than a single entry.',
+            ],
             'geoScore' => [
                 'type' => BeaconGeoScoreType::getType(),
                 'description' => 'Composite GEO score (0–100) with per-pillar breakdown. Requires the `beaconGeoScore:read` schema component on the token; returns null without it, or when no score row exists yet for this (element, site).',

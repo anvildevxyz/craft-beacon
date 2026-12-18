@@ -14,9 +14,15 @@ class RobotsService extends Component
      * @param list<UserAgentRule> $baseUserAgentRules
      * @param list<array{bot:string, allow?:list<string>, disallow?:list<string>}> $aiCrawlerRules
      * @param list<string> $contentSignalLines Pre-rendered Content Signals Policy lines (see AiUsageService).
+     * @param list<string> $extraSitemapUrls More `Sitemap:` lines, after the main one (standalone sitemaps).
      */
-    public function render(array $baseUserAgentRules, array $aiCrawlerRules, ?string $sitemapUrl, array $contentSignalLines = []): string
-    {
+    public function render(
+        array $baseUserAgentRules,
+        array $aiCrawlerRules,
+        ?string $sitemapUrl,
+        array $contentSignalLines = [],
+        array $extraSitemapUrls = [],
+    ): string {
         $baseBlocks = array_map(
             fn(array $rule): string => $this->renderBlock(
                 userAgent: (string) $rule['userAgent'],
@@ -44,10 +50,13 @@ class RobotsService extends Component
             )) . "\n";
         }
 
-        if ($sitemapUrl !== null && $sitemapUrl !== '') {
-            $output .= "\nSitemap: " . Strings::stripLineBreaks($sitemapUrl) . "\n";
-        } else {
-            $output .= "\n";
+        $sitemapUrls = array_filter(
+            [$sitemapUrl, ...$extraSitemapUrls],
+            static fn(?string $url): bool => $url !== null && $url !== '',
+        );
+        $output .= "\n";
+        foreach ($sitemapUrls as $url) {
+            $output .= 'Sitemap: ' . Strings::stripLineBreaks($url) . "\n";
         }
 
         return $output;

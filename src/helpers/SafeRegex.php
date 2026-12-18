@@ -29,7 +29,7 @@ final class SafeRegex
         $matches = [];
         $previous = ini_set('pcre.backtrack_limit', self::RUNTIME_BACKTRACK_LIMIT);
         try {
-            $result = @preg_match($delimitedPattern, $subject, $matches);
+            $result = @preg_match($delimitedPattern, $subject, $matches, PREG_UNMATCHED_AS_NULL);
         } finally {
             if ($previous !== false) {
                 ini_set('pcre.backtrack_limit', $previous);
@@ -41,6 +41,9 @@ final class SafeRegex
             }
             return null;
         }
+        // Without the flag, PHP omits a last group that did not match, and a
+        // redirect target would keep its literal `$1`.
+        $matches = array_map('strval', $matches);
         return $result === 1;
     }
 

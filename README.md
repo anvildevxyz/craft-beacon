@@ -90,6 +90,7 @@ Beacon is fully CP-driven. All configuration lives in DB tables managed via `/ad
 - **Robots** — per-site robots.txt config (User-agent rules, sitemap URL)
 - **humans.txt** — per-site humans.txt body (enabled toggle + free-form body)
 - **ads.txt** — per-site ads.txt content (enabled toggle + asset picker with body fallback)
+- **WebMCP** — per-site opt-in toggle for the browser-side AI-agent tools script
 - **AI crawlers** — global AI crawler rules + AI bot list (with restore-defaults)
 - **Settings** — title template, Organization (JSON-LD), Open Graph + Twitter defaults, behavior toggles (auto-redirect, stale threshold, bot logging, bot log retention), hreflang, GEO Markdown export, Commerce sitemap, Pagination
 
@@ -101,6 +102,7 @@ Beacon registers these site URLs automatically (overridable in `config/routes.ph
 - **`GET /sitemap-N.xml`** — child `urlset` for part *N* when chunked
 - **`GET /sitemap-news.xml`** — Google News sitemap (entries published within the last 48h, per-site News-sections config)
 - **`GET /sitemap-images.xml`** / **`GET /sitemap-videos.xml`** — image and video sitemaps built from related assets
+- **`GET /sitemap-<handle>.xml`** — a standalone sitemap that another plugin or module registers with `Plugin::EVENT_REGISTER_SITEMAPS`. See the [extensibility cookbook](docs/EXTENSIBILITY_COOKBOOK.md#recipe-11-register-a-standalone-sitemap).
 - **`GET /robots.txt`** — per-site User-agent rules + global AI crawler rules + sitemap pointer
 - **`GET /llms.txt`** — markdown summary of selected sections, with optional trust block (policy URL, license URL, contact email, preferred attribution). Also served at **`/.well-known/llms.txt`**.
 - **`GET /llms-full.txt`** — the optional long-form companion body (per-site `fullBody`, opt-in). Also served at **`/.well-known/llms-full.txt`**.
@@ -109,6 +111,12 @@ Beacon registers these site URLs automatically (overridable in `config/routes.ph
 - **`GET /ads.txt`** — IAB Tech Lab ads.txt format (per-site, served from asset or fallback body)
 - **`GET /beacon/schemamap.json`** — site-level JSON-LD graph listing every public entry as a `WebPage` under a site `Collection`, plus `WebSite` + `Organization` identity nodes (a one-request discovery surface for AI agents)
 - **`GET /geo/export?id=<id>`** (and `GET /<uri>.md`) — per-URL Markdown export, with optional `Accept: text/markdown` negotiation
+- **`GET /webmcp.js`** — opt-in, per-site browser-side AI-agent tools script (off by default). Declares three read-only tools backed by the JSON endpoints below, plus a client-side-only `navigateTo`. It registers them with the browser's WebMCP API (`document.modelContext.registerTool()`) when available, and `craft.beacon.head()` adds the `<script>` tag while the feature is on:
+  - **`GET /beacon/webmcp/search?q=&limit=`** — searches live, indexable entries in the sitemap's included sections; returns `{results: [{title, url, snippet}]}`
+  - **`GET /beacon/webmcp/page?url=`** — resolves a URL to its live entry and returns `{title, url, description, markdown}` (reuses the GEO Markdown export)
+  - **`GET /beacon/webmcp/sections`** — lists the sitemap's included sections as `{sections: [{handle, name}]}`
+
+  All three 404 when WebMCP is disabled for the site, and are rate-limited per IP.
 
 Sitemap extensibility: hook `\anvildev\beacon\Plugin::EVENT_REGISTER_SITEMAP_URLS` (event class `\anvildev\beacon\events\RegisterSitemapUrlsEvent` → `pushUrl($loc, $lastmod?, $changefreq?, $priority?)`). Duplicate `loc` values: last registration wins.
 
@@ -330,8 +338,10 @@ See additional docs:
 - [Settings reference](docs/SETTINGS.md)
 - [Authors & E-E-A-T](docs/AUTHORS.md)
 - [llms.txt configuration](docs/LLMS_TXT.md)
+- [WebMCP configuration](docs/WEBMCP.md) — the browser-side AI-agent tools script, its tools, and rate limits
 - [GEO content scoring](docs/GEO_CONTENT_SCORING.md) — the 0–100 score, the six pillars, and how to tune them
 - [GEO operational playbook](docs/GEO_OPERATIONAL_PLAYBOOK.md)
+- [Retour import](docs/RETOUR_IMPORT.md) — move redirects from the Retour plugin to Beacon
 - [Redirect CSV import](docs/REDIRECT_IMPORT.md) — CSV format, column reference, validation rules, query-string modes
 - [Redirect 404 precedence](docs/redirect-404-precedence.md)
 - [Beacon extensibility cookbook](docs/EXTENSIBILITY_COOKBOOK.md)
@@ -349,6 +359,7 @@ See additional docs:
 | `beacon/markdown/generate` | Pre-generate the per-URL GEO Markdown exports. |
 | `beacon/markdown/clear` | Clear generated Markdown. |
 | `beacon/redirects/import <csvFile>` | Import redirects from a CSV file. |
+| `beacon/redirects/import-retour` | Import redirects from the Retour plugin (`--dry-run`). See [Retour import](docs/RETOUR_IMPORT.md). |
 | `beacon/redirects/audit` | Report redirect problems (loops, chains). |
 | `beacon/redirects/prune404-log` | Prune the 404 log (`--site`, `--threshold-days`). |
 | `beacon/index-now/generate-key` | Generate a per-site IndexNow key. |

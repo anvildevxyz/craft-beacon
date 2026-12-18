@@ -7,6 +7,7 @@ namespace anvildev\beacon\gql;
  * Import via `@phpstan-import-type Foo from \anvildev\beacon\gql\GqlArrayShapes`.
  *
  * @phpstan-import-type BreadcrumbItem from \anvildev\beacon\types\ArrayShapes
+ * @phpstan-import-type HeadTag from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type HreflangAlternate from \anvildev\beacon\models\SeoMeta
  *
  * @phpstan-type JsonLdNode array<string, mixed>
@@ -79,6 +80,7 @@ namespace anvildev\beacon\gql;
  *     twitter: BeaconTwitterGql,
  *     schemas: list<string>,
  *     schemaNodes: list<BeaconSchemaNodeGql>,
+ *     headTags: list<HeadTag>,
  *     __beaconElementId: int,
  *     __beaconSiteId: int,
  * }

@@ -31,8 +31,8 @@ class SchemamapController extends Controller
      */
     public function actionIndex(): Response
     {
-        // Origin TTL: the map folds in identity settings, whose changes
-        // don't fire element events — cap staleness at 30 minutes.
+        // A save of the identity settings clears this cache (SettingsService::save()).
+        // The 30-minute TTL is a safety net for changes outside that path.
         return $this->cachedTextResponse(
             RenderCacheType::Schemamap,
             'application/ld+json; charset=UTF-8',
