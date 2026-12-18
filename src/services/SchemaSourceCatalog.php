@@ -2,15 +2,10 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\helpers\FieldTypes;
 use Craft;
 use craft\base\ElementInterface;
-use craft\base\FieldInterface;
 use craft\elements\Entry;
-use craft\fields\Assets;
-use craft\fields\BaseRelationField;
-use craft\fields\Date;
-use craft\fields\Number;
-use craft\fields\PlainText;
 use yii\base\Component;
 
 /**
@@ -87,14 +82,14 @@ class SchemaSourceCatalog extends Component
         return $rows;
     }
 
-    private function fieldHint(FieldInterface $field): string
+    private function fieldHint(object $field): string
     {
         return match (true) {
-            $field instanceof Assets => Craft::t('beacon', 'schema.catalog.asset'),
-            $field instanceof Date => Craft::t('beacon', 'schema.catalog.datetime'),
-            $field instanceof Number => Craft::t('beacon', 'schema.catalog.number'),
-            $field instanceof PlainText => Craft::t('beacon', 'schema.catalog.string'),
-            $field instanceof BaseRelationField => Craft::t('beacon', 'schema.catalog.relation'),
+            FieldTypes::isAssets($field) => Craft::t('beacon', 'schema.catalog.asset'),
+            FieldTypes::isDate($field) => Craft::t('beacon', 'schema.catalog.datetime'),
+            FieldTypes::isNumber($field) => Craft::t('beacon', 'schema.catalog.number'),
+            FieldTypes::isPlainText($field) => Craft::t('beacon', 'schema.catalog.string'),
+            FieldTypes::isRelation($field) => Craft::t('beacon', 'schema.catalog.relation'),
             default => Craft::t('beacon', 'schema.catalog.mixed'),
         };
     }

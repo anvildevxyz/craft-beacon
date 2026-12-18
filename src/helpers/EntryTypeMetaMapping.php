@@ -2,12 +2,9 @@
 
 namespace anvildev\beacon\helpers;
 
-use craft\base\FieldInterface;
 use craft\elements\Asset;
 use craft\elements\db\AssetQuery;
 use craft\elements\Entry;
-use craft\fields\Assets as AssetsField;
-use craft\fields\PlainText;
 use craft\models\EntryType;
 use Stringable;
 use Throwable;
@@ -210,15 +207,15 @@ final class EntryTypeMetaMapping
      * Whether a field can feed the title or description: Plain Text, or a
      * CKEditor field (matched by class name, so CKEditor stays optional).
      */
-    public static function isTextField(FieldInterface $field): bool
+    public static function isTextField(object $field): bool
     {
-        return $field instanceof PlainText || str_starts_with(get_class($field), 'craft\\ckeditor\\');
+        return FieldTypes::isPlainText($field) || str_starts_with(get_class($field), 'craft\\ckeditor\\');
     }
 
     /** Whether a field can feed the social image: an Assets field. */
-    public static function isImageField(FieldInterface $field): bool
+    public static function isImageField(object $field): bool
     {
-        return $field instanceof AssetsField;
+        return FieldTypes::isAssets($field);
     }
 
     /**

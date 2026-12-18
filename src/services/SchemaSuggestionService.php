@@ -2,13 +2,11 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\helpers\FieldTypes;
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\schemas\SchemaPropertyRegistry;
 use craft\base\ElementInterface;
 use craft\elements\Entry;
-use craft\fields\Assets;
-use craft\fields\Date;
-use craft\fields\PlainText;
 use yii\base\Component;
 
 /**
@@ -147,11 +145,11 @@ class SchemaSuggestionService extends Component
                 if ($handle === '') {
                     continue;
                 }
-                $firstAssetHandle ??= $field instanceof Assets ? $handle : null;
-                $firstDateHandle ??= $field instanceof Date ? $handle : null;
+                $firstAssetHandle ??= FieldTypes::isAssets($field) ? $handle : null;
+                $firstDateHandle ??= FieldTypes::isDate($field) ? $handle : null;
                 if (
                     $firstSummaryHandle === null
-                    && $field instanceof PlainText
+                    && FieldTypes::isPlainText($field)
                     && isset($summaryHandles[strtolower($handle)])
                 ) {
                     $firstSummaryHandle = $handle;
