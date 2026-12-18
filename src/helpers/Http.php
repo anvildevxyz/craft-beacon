@@ -37,6 +37,27 @@ class Http
     }
 
     /**
+     * Sets a header on the response for the current page.
+     *
+     * Craft 6 renders element and template pages as Laravel responses, so a
+     * header on the Yii response never reaches the client there. Craft 6
+     * collects page headers through its `ResponseHeaders` facade instead
+     * (the `{% header %}` tag uses it too). The Yii response gets the header
+     * on both versions, for Yii actions and for Craft 5.
+     *
+     * @author Anvil Dev
+     * @since 2.0.0
+     */
+    public static function setResponseHeader(string $name, string $value): void
+    {
+        self::response()->getHeaders()->set($name, $value);
+
+        if (class_exists(\CraftCms\Cms\Support\Facades\ResponseHeaders::class)) {
+            \CraftCms\Cms\Support\Facades\ResponseHeaders::add($name, $value);
+        }
+    }
+
+    /**
      * Aborts the current web request with a 404.
      *
      * Craft 6 serves plugin site routes from the adapter's Yii fallback
