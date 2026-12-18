@@ -40,12 +40,13 @@ final class HtmlChromeStripper
     public const MARKER_DROP_END = '<!--beacon:md-drop-end-->';
 
     /**
-     * Strip YII view-state placeholders left by `craft\web\View::renderTemplate()`.
+     * Strip view-state placeholders left by `craft\web\View::renderTemplate()`.
      * These never carry useful body content; they leak from layout templates.
+     * Craft 5 writes `YII-BLOCK-*` placeholders, Craft 6 `CRAFT-BLOCK-*`.
      */
     public function stripYiiBlockMarkers(string $html): string
     {
-        return preg_replace('/<!\[CDATA\[YII-BLOCK-[A-Z-]+\]\]>/', '', $html) ?? $html;
+        return preg_replace('/<!\[CDATA\[(?:YII|CRAFT)-BLOCK-[A-Z-]+\]\]>/', '', $html) ?? $html;
     }
 
     /**
