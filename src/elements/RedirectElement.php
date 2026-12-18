@@ -10,12 +10,15 @@ use anvildev\beacon\helpers\RedirectStructure;
 use anvildev\beacon\helpers\SafeRegex;
 use anvildev\beacon\helpers\Strings;
 use anvildev\beacon\records\RedirectRecord;
+use anvildev\beacon\traits\SafeYiiElementHooks;
+use anvildev\beacon\validators\LegacyElementRules;
 use Craft;
 use craft\base\Element;
 use craft\elements\actions\Delete;
 use craft\elements\actions\SetStatus;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
+use CraftCms\RulesetValidation\Attributes\Ruleset;
 
 /**
  * @phpstan-import-type ElementSourceDefinition from \anvildev\beacon\types\ArrayShapes
@@ -33,8 +36,11 @@ use craft\helpers\UrlHelper;
  * Structure; the `sortOrder` column (which the matcher orders by) is re-synced
  * from the structure on every move.
  */
+#[Ruleset(LegacyElementRules::class)]
 class RedirectElement extends Element
 {
+    use SafeYiiElementHooks;
+
     use BeaconElementPermissionsTrait;
     use HasPropagationTrait;
     use ValidatesRedirectLinkTrait;
@@ -108,7 +114,7 @@ class RedirectElement extends Element
     /** @return YiiModelRule */
     protected function defineRules(): array
     {
-        $rules = parent::defineRules();
+        $rules = $this->safeParentDefineRules();
         $rules[] = [['sourceUri', 'targetUri'], 'required'];
         $rules[] = ['sourceUri', 'string', 'max' => 255];
         $rules[] = ['targetUri', 'string', 'max' => 500];

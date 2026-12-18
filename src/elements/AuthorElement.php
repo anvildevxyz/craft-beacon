@@ -6,12 +6,15 @@ use anvildev\beacon\elements\db\AuthorQuery;
 use anvildev\beacon\helpers\AuthorPageSettings;
 use anvildev\beacon\helpers\BeaconPermissions;
 use anvildev\beacon\records\AuthorRecord;
+use anvildev\beacon\traits\SafeYiiElementHooks;
+use anvildev\beacon\validators\LegacyElementRules;
 use Craft;
 use craft\base\Element;
 use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
+use CraftCms\RulesetValidation\Attributes\Ruleset;
 
 /**
  * @phpstan-import-type AuthorRouteDefinition from \anvildev\beacon\elements\ElementArrayShapes
@@ -20,8 +23,11 @@ use craft\helpers\UrlHelper;
  * @phpstan-import-type PersonJsonLdNode from \anvildev\beacon\elements\ElementArrayShapes
  * @phpstan-import-type YiiModelRule from \anvildev\beacon\elements\ElementArrayShapes
  */
+#[Ruleset(LegacyElementRules::class)]
 class AuthorElement extends Element
 {
+    use SafeYiiElementHooks;
+
     use BeaconElementPermissionsTrait;
 
     protected const BEACON_PERMISSION = BeaconPermissions::EDIT_AUTHORS;
@@ -132,7 +138,7 @@ class AuthorElement extends Element
     /** @return YiiModelRule */
     protected function defineRules(): array
     {
-        $rules = parent::defineRules();
+        $rules = $this->safeParentDefineRules();
         $rules[] = ['jobTitle', 'string', 'max' => 255];
         $rules[] = ['description', 'string', 'max' => 2000];
         $rules[] = ['imageAssetId', 'integer'];
