@@ -100,6 +100,7 @@ use anvildev\beacon\widgets\SitemapHealthWidget;
 use Craft;
 use craft\base\Element;
 use craft\base\Plugin as BasePlugin;
+use craft\elements\Asset;
 use craft\elements\Entry;
 use craft\events\DefineAttributeHtmlEvent;
 use craft\events\DefineGqlTypeFieldsEvent;
@@ -134,6 +135,11 @@ use craft\web\Application as WebApplication;
 use craft\web\twig\variables\CraftVariable;
 use craft\web\UrlManager;
 use craft\web\View;
+use CraftCms\Cms\Asset\Policies\AssetPolicy;
+use CraftCms\Cms\Mcp\CapabilityRegistry;
+use CraftCms\Cms\Mcp\Events\CollectingAdminInstructions as NativeCollectingAdminInstructions;
+use Illuminate\Support\Facades\Event as LaravelEvent;
+use Illuminate\Support\Facades\Gate;
 use yii\base\Event;
 
 /**
@@ -245,6 +251,12 @@ class Plugin extends BasePlugin
 
     public static ?Plugin $plugin = null;
 
+    /**
+     * Set once a request's 404 has been considered for a redirect, so the Yii
+     * and Laravel listeners cannot both record the hit.
+     */
+    private bool $missingRouteHandled = false;
+
     public bool $hasCpSettings = false;
     public bool $hasCpSection = true;
     public string $schemaVersion = '1.9.0';
@@ -278,6 +290,7 @@ class Plugin extends BasePlugin
         self::$plugin = $this;
         Craft::setAlias('@anvildev/beacon', $this->getBasePath());
         $this->registerCraftMcp();
+        $this->registerLegacyAssetPolicy();
 
         if (Craft::$app->getRequest()->getIsConsoleRequest()) {
             $this->controllerNamespace = 'anvildev\\beacon\\console\\controllers';
@@ -921,24 +934,18 @@ class Plugin extends BasePlugin
             }
         );
 
-        Event::on(
-            WebApplication::class,
-            WebApplication::EVENT_BEFORE_REQUEST,
-            static function(): void {
-                $request = Craft::$app->getRequest();
-                if (!$request instanceof \craft\web\Request) {
-                    return;
+        // Craft 6 does not trigger EVENT_BEFORE_REQUEST; the RequestHandled
+        // listener below logs bot visits there instead.
+        $isLaravelRequest = class_exists(\Illuminate\Foundation\Http\Events\RequestHandled::class);
+        if (!$isLaravelRequest) {
+            Event::on(
+                WebApplication::class,
+                WebApplication::EVENT_BEFORE_REQUEST,
+                static function(): void {
+                    self::logBotVisit();
                 }
-                if ($request->getIsCpRequest() || $request->getIsActionRequest()) {
-                    return;
-                }
-                self::$plugin->botLog->logIfBot(
-                    $request->getUserAgent() ?? '',
-                    $request->getUrl(),
-                    Craft::$app->getSites()->getCurrentSite()->id,
-                );
-            }
-        );
+            );
+        }
 
         // Merge two Gc::EVENT_RUN handlers to avoid separate event-listener overhead.
         Event::on(
@@ -984,77 +991,50 @@ class Plugin extends BasePlugin
             \craft\web\Response::EVENT_BEFORE_SEND,
             function(\yii\base\Event $event): void {
                 $response = $event->sender;
-                if (!$response instanceof \craft\web\Response) {
+                if (!$response instanceof \craft\web\Response || $response->getStatusCode() !== 404) {
                     return;
                 }
-                if ($response->getStatusCode() !== 404) {
+                $override = $this->missingRouteOverride();
+                if ($override === null) {
                     return;
                 }
-                $request = Craft::$app->getRequest();
-                if (!$request instanceof \craft\web\Request) {
-                    return;
+                $response->setStatusCode($override['status']);
+                if ($override['location'] !== null) {
+                    $response->headers->set('Location', $override['location']);
                 }
-                if ($request->getIsCpRequest() || $request->getIsActionRequest()) {
-                    return;
-                }
-
-                try {
-                    $uri = '/' . trim($request->getPathInfo(), '/');
-                    $qs = $request->getQueryStringWithoutPath();
-                    if ($qs !== '') {
-                        $uri .= '?' . $qs;
-                    }
-                    $siteId = Craft::$app->getSites()->getCurrentSite()->id;
-                    $redirect = self::$plugin->redirects->findRedirect($siteId, $uri);
-                    if ($redirect !== null) {
-                        self::$plugin->redirects->bufferHit($redirect->id);
-                        $response->setStatusCode($redirect->statusCode);
-                        $response->headers->set('Location', $redirect->resolvedTarget);
-                        $response->content = '';
-                        $response->data = null;
-                        $response->stream = null;
-                        return;
-                    }
-                    // The `anyExist()` gate short-circuits before the throttle
-                    // rather than after it: on a site with no short links there
-                    // is no slug space to enumerate, so there is nothing for the
-                    // rate limiter to protect and its mutex round-trips are pure
-                    // overhead on every 404.
-                    $slug = ltrim($request->getPathInfo(), '/');
-                    if ($slug !== '' && self::$plugin->shortLinks->anyExist()) {
-                        try {
-                            self::$plugin->geoExportThrottle->enforce('short_link_resolve', 120);
-                        } catch (\yii\web\TooManyRequestsHttpException) {
-                            $response->setStatusCode(429);
-                            $response->content = '';
-                            $response->data = null;
-                            $response->stream = null;
-                            return;
-                        }
-                        $shortLink = self::$plugin->shortLinks->findBySlug($siteId, $slug);
-                        if ($shortLink !== null) {
-                            self::$plugin->shortLinks->recordClick($shortLink->id);
-                            $response->setStatusCode($shortLink->statusCode);
-                            $response->headers->set('Location', $shortLink->destination);
-                            $response->content = '';
-                            $response->data = null;
-                            $response->stream = null;
-                            return;
-                        }
-                    }
-                    if (self::$plugin->settings->get()->log404s) {
-                        self::$plugin->redirect404Log->record(
-                            $siteId,
-                            $uri,
-                            (string) ($request->getUserAgent() ?? ''),
-                            $request->getReferrer(),
-                        );
-                    }
-                } catch (\Throwable $e) {
-                    Craft::warning('Beacon: 404 redirect handler failed: ' . $e->getMessage(), 'beacon');
-                }
+                $response->content = '';
+                $response->data = null;
+                $response->stream = null;
             }
         );
+
+        // Craft 6 answers front-end requests with Laravel responses. The Yii
+        // EVENT_BEFORE_SEND and EVENT_AFTER_SEND listeners never run for them,
+        // so redirects and short links would stay 404 and the buffered hits,
+        // 404 rows and bot visits would never be saved. RequestHandled still
+        // sees every response before it is sent.
+        if ($isLaravelRequest) {
+            LaravelEvent::listen(
+                \Illuminate\Foundation\Http\Events\RequestHandled::class,
+                function(\Illuminate\Foundation\Http\Events\RequestHandled $event): void {
+                    self::logBotVisit();
+                    $response = $event->response;
+                    if ($response instanceof \Symfony\Component\HttpFoundation\Response && $response->getStatusCode() === 404) {
+                        $override = $this->missingRouteOverride();
+                        if ($override !== null) {
+                            $response->setStatusCode($override['status']);
+                            if ($override['location'] !== null) {
+                                $response->headers->set('Location', $override['location']);
+                            }
+                            $response->setContent('');
+                        }
+                    }
+                    self::$plugin->redirects->flushHits();
+                    self::$plugin->redirect404Log->flush();
+                    self::$plugin->botLog->flush();
+                }
+            );
+        }
 
         Event::on(
             \craft\web\Response::class,
@@ -1161,12 +1141,63 @@ class Plugin extends BasePlugin
     }
 
     /**
+     * Maps the legacy `craft\elements\Asset` class to Craft 6's AssetPolicy.
+     *
+     * On Craft 6, `craft\elements\Asset::find()` (used by
+     * {@see \anvildev\beacon\helpers\Assets::findById()}) returns the
+     * yii2-adapter's legacy subclass of `CraftCms\Cms\Asset\Elements\Asset`.
+     * The adapter registers no policy for that subclass, so Laravel's Gate
+     * falls back to the first registered parent policy, the generic
+     * ElementPolicy. That policy has no `replaceFile` ability, which the asset
+     * chip's action menu asks for: the ads.txt screen failed with a 500 as
+     * soon as an ads.txt asset was selected. Asset `canView()` checks also went
+     * through ElementPolicy instead of AssetPolicy. The guards keep Craft 5
+     * unchanged and step aside once the adapter (or another plugin) maps the
+     * class itself.
+     */
+    private function registerLegacyAssetPolicy(): void
+    {
+        if (!class_exists(AssetPolicy::class)) {
+            return;
+        }
+
+        if (isset(Gate::policies()[Asset::class])) {
+            return;
+        }
+
+        Gate::policy(Asset::class, AssetPolicy::class);
+    }
+
+    /**
      * Registers Beacon's existing MCP operations with Craft's server (5.12+).
      * The plugin's own HTTP endpoint is unchanged. Older Craft has no Mcp
      * service, so the guard leaves those installs alone.
      */
     private function registerCraftMcp(): void
     {
+        // Craft 6 replaced the whole registration mechanism, not just the
+        // namespace: craft\services\Mcp doesn't exist at all (class_exists()
+        // on it is false, not a fatal — it just means this guard needs
+        // checking first), and a plugin registers its tool types by calling
+        // register(...$types) on a container-resolved singleton instead of
+        // listening for an event. The admin-instructions hook kept the same
+        // shape but also switched mechanism: it's a real Laravel event now,
+        // dispatched through the global event() helper, not a Yii one.
+        if (class_exists(CapabilityRegistry::class)) {
+            app(CapabilityRegistry::class)->register(
+                \anvildev\beacon\mcp\CraftTools::class,
+            );
+
+            LaravelEvent::listen(
+                NativeCollectingAdminInstructions::class,
+                static function(NativeCollectingAdminInstructions $event): void {
+                    $event->instructions[] = 'Use the beacon_* tools to read entry SEO and GEO scores, list redirects and 404s, and read llms.txt. Writes create or delete redirects, edit one entry’s meta, recompute a GEO score, or submit a URL to IndexNow.';
+                },
+            );
+
+            return;
+        }
+
         if (!class_exists(\craft\services\Mcp::class)) {
             return;
         }
@@ -1190,5 +1221,101 @@ class Plugin extends BasePlugin
                 $event->instructions[] = 'Use the beacon_* tools to read entry SEO and GEO scores, list redirects and 404s, and read llms.txt. Writes create or delete redirects, edit one entry’s meta, recompute a GEO score, or submit a URL to IndexNow.';
             },
         );
+    }
+
+    /**
+     * Buffers a bot-log row when a known bot requests a front-end page.
+     * The row is written when the response is sent.
+     */
+    private static function logBotVisit(): void
+    {
+        $request = Craft::$app->getRequest();
+        if (!$request instanceof \craft\web\Request) {
+            return;
+        }
+        if ($request->getIsCpRequest() || $request->getIsActionRequest()) {
+            return;
+        }
+        self::$plugin->botLog->logIfBot(
+            $request->getUserAgent() ?? '',
+            $request->getUrl(),
+            Craft::$app->getSites()->getCurrentSite()->id,
+        );
+    }
+
+    /**
+     * Turns a front-end 404 into a redirect or short-link response.
+     *
+     * Called from both the Craft 5 Yii response event and Craft 6's
+     * RequestHandled listener. The flag keeps a request that trips both
+     * from counting the hit twice.
+     *
+     * @return array{status: int, location: ?string}|null
+     */
+    private function missingRouteOverride(): ?array
+    {
+        if ($this->missingRouteHandled) {
+            return null;
+        }
+
+        $request = Craft::$app->getRequest();
+        if (!$request instanceof \craft\web\Request) {
+            return null;
+        }
+        if ($request->getIsCpRequest() || $request->getIsActionRequest()) {
+            return null;
+        }
+
+        $this->missingRouteHandled = true;
+
+        try {
+            $uri = '/' . trim($request->getPathInfo(), '/');
+            $qs = $request->getQueryStringWithoutPath();
+            if ($qs !== '') {
+                $uri .= '?' . $qs;
+            }
+            $siteId = Craft::$app->getSites()->getCurrentSite()->id;
+            $redirect = self::$plugin->redirects->findRedirect($siteId, $uri);
+            if ($redirect !== null) {
+                self::$plugin->redirects->bufferHit($redirect->id);
+                return ['status' => $redirect->statusCode, 'location' => $redirect->resolvedTarget];
+            }
+
+            // The anyExist() gate short-circuits before the throttle rather
+            // than after it: on a site with no short links there is no slug
+            // space to enumerate, so there is nothing for the rate limiter
+            // to protect and its mutex round-trips are pure overhead on
+            // every 404.
+            $slug = ltrim($request->getPathInfo(), '/');
+            if ($slug !== '' && self::$plugin->shortLinks->anyExist()) {
+                try {
+                    self::$plugin->geoExportThrottle->enforce('short_link_resolve', 120);
+                } catch (\Throwable $e) {
+                    $limited = ($e instanceof \yii\web\HttpException && $e->statusCode === 429)
+                        || (is_a($e, \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface::class, false) && $e->getStatusCode() === 429);
+                    if ($limited) {
+                        return ['status' => 429, 'location' => null];
+                    }
+                    throw $e;
+                }
+                $shortLink = self::$plugin->shortLinks->findBySlug($siteId, $slug);
+                if ($shortLink !== null) {
+                    self::$plugin->shortLinks->recordClick($shortLink->id);
+                    return ['status' => $shortLink->statusCode, 'location' => $shortLink->destination];
+                }
+            }
+            if (self::$plugin->settings->get()->log404s) {
+                self::$plugin->redirect404Log->record(
+                    $siteId,
+                    $uri,
+                    (string) ($request->getUserAgent() ?? ''),
+                    $request->getReferrer(),
+                );
+            }
+        } catch (\Throwable $e) {
+            Craft::warning('Beacon: 404 redirect handler failed: ' . $e->getMessage(), 'beacon');
+        }
+
+        return null;
     }
 }

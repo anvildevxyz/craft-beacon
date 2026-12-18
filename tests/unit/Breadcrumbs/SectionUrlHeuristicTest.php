@@ -3,13 +3,12 @@
 namespace anvildev\beacon\tests\unit\Breadcrumbs;
 
 use anvildev\beacon\services\BreadcrumbService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class SectionUrlHeuristicTest extends TestCase
 {
-    /**
-     * @dataProvider uriFormatCases
-     */
+    #[DataProvider('uriFormatCases')]
     public function testDeriveSectionPath(string $uriFormat, string $expected): void
     {
         $this->assertSame($expected, BreadcrumbService::deriveSectionPath($uriFormat));

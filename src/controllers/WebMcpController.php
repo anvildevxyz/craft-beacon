@@ -40,7 +40,7 @@ class WebMcpController extends Controller
         // Check the toggle before the render-cache lookup, so a cached body
         // can never outlive a disabled setting.
         if (!Plugin::$plugin->siteSettings->getWebMcp(Craft::$app->getSites()->getCurrentSite()->id)->enabled) {
-            throw new NotFoundHttpException();
+            throw Http::abortNotFound();
         }
 
         return $this->cachedTextResponse(
@@ -81,7 +81,7 @@ class WebMcpController extends Controller
         $url = (string) Http::request()->getQueryParam('url', '');
         $page = $url !== '' ? Plugin::$plugin->webMcp->page($site, $url) : null;
         if ($page === null) {
-            throw new NotFoundHttpException();
+            throw Http::abortNotFound();
         }
 
         return $this->asJson($page);
@@ -114,7 +114,7 @@ class WebMcpController extends Controller
     {
         $site = Craft::$app->getSites()->getCurrentSite();
         if (!Plugin::$plugin->siteSettings->getWebMcp($site->id)->enabled) {
-            throw new NotFoundHttpException();
+            throw Http::abortNotFound();
         }
         Plugin::$plugin->geoExportThrottle->enforce('webmcp_' . ($this->action?->id ?? 'unknown'));
         return $site;

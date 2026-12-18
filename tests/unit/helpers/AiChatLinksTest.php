@@ -4,6 +4,7 @@ namespace anvildev\beacon\tests\unit\helpers;
 
 use anvildev\beacon\helpers\AiChatLinks;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class AiChatLinksTest extends TestCase
@@ -11,9 +12,7 @@ class AiChatLinksTest extends TestCase
     private const PROMPT = 'Read https://example.com/blog/post.md?a=1&b=2 and summarize it.';
     private const ENCODED = 'Read%20https%3A%2F%2Fexample.com%2Fblog%2Fpost.md%3Fa%3D1%26b%3D2%20and%20summarize%20it.';
 
-    /**
-     * @dataProvider providers
-     */
+    #[DataProvider('providers')]
     public function testBuildsProviderUrlWithEncodedPrompt(string $provider, string $expectedPrefix): void
     {
         $this->assertSame($expectedPrefix . self::ENCODED, AiChatLinks::url($provider, self::PROMPT));

@@ -2,6 +2,7 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\helpers\ElementBatch;
 use anvildev\beacon\helpers\ElementHtmlRenderer;
 use anvildev\beacon\helpers\GeoMarkdownFrontMatter;
 use anvildev\beacon\helpers\SeoFieldReader;
@@ -161,7 +162,7 @@ class GeoMarkdownExportService extends Component
         }
         /** @phpstan-ignore-next-line — Commerce is an optional dependency */
         $productClass = \craft\commerce\elements\Product::class;
-        foreach ($productClass::find()->siteId($siteId)->status($productClass::STATUS_LIVE)->each(500) as $product) {
+        foreach (ElementBatch::each($productClass::find()->siteId($siteId)->status($productClass::STATUS_LIVE)) as $product) {
             if ($this->markdownUrl($product) !== null) {
                 yield CommerceIntegration::SCOPE => $product;
             }
@@ -184,7 +185,7 @@ class GeoMarkdownExportService extends Component
         if ($excludeSections !== []) {
             $query->section(['not', ...$excludeSections]);
         }
-        foreach ($query->each(500) as $entry) {
+        foreach (ElementBatch::each($query) as $entry) {
             /** @var Entry $entry */
             if ($this->markdownUrl($entry) !== null) {
                 yield $this->sectionHandle($entry->getSection()) => $entry;

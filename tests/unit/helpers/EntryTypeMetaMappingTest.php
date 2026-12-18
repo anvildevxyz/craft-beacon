@@ -121,11 +121,27 @@ class EntryTypeMetaMappingTest extends TestCase
 
     public function testFieldTypeRules(): void
     {
-        $this->assertTrue(EntryTypeMetaMapping::isTextField(new PlainText()));
-        $this->assertFalse(EntryTypeMetaMapping::isTextField(new Assets()));
-        $this->assertFalse(EntryTypeMetaMapping::isTextField(new Lightswitch()));
+        $plainText = $this->field(PlainText::class);
+        $assets = $this->field(Assets::class);
 
-        $this->assertTrue(EntryTypeMetaMapping::isImageField(new Assets()));
-        $this->assertFalse(EntryTypeMetaMapping::isImageField(new PlainText()));
+        $this->assertTrue(EntryTypeMetaMapping::isTextField($plainText));
+        $this->assertFalse(EntryTypeMetaMapping::isTextField($assets));
+        $this->assertFalse(EntryTypeMetaMapping::isTextField($this->field(Lightswitch::class)));
+
+        $this->assertTrue(EntryTypeMetaMapping::isImageField($assets));
+        $this->assertFalse(EntryTypeMetaMapping::isImageField($plainText));
+    }
+
+    /**
+     * The rules only check the field class. Skip the constructor: on Craft 6
+     * the Assets field builds a condition there, which needs a booted app.
+     *
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    private function field(string $class): object
+    {
+        return (new \ReflectionClass($class))->newInstanceWithoutConstructor();
     }
 }

@@ -5,6 +5,7 @@ namespace anvildev\beacon\services;
 use anvildev\beacon\enums\RenderCacheType;
 use anvildev\beacon\events\RegisterSitemapUrlsEvent;
 use anvildev\beacon\helpers\Assets;
+use anvildev\beacon\helpers\ElementBatch;
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\integrations\CommerceIntegration;
 use anvildev\beacon\models\AiCrawlerRule;
@@ -297,7 +298,7 @@ class PublicFilesService extends Component
             ->limit(null);
 
         $result = [];
-        foreach ($query->each(500) as $entry) {
+        foreach (ElementBatch::each($query) as $entry) {
             assert($entry instanceof Entry);
             $url = SeoFieldReader::indexableUrl($entry);
             if ($url === null) {
@@ -335,7 +336,7 @@ class PublicFilesService extends Component
                 ->status(Entry::STATUS_LIVE)
                 ->orderBy(['dateUpdated' => SORT_DESC])
                 ->limit(5000);
-            foreach ($entries->each(500) as $entry) {
+            foreach (ElementBatch::each($entries) as $entry) {
                 assert($entry instanceof Entry);
                 $url = SeoFieldReader::indexableUrl($entry);
                 if ($url === null) {

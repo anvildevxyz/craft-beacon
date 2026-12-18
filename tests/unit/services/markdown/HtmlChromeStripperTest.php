@@ -14,6 +14,13 @@ class HtmlChromeStripperTest extends TestCase
         $this->assertSame('<p>before</p><p>after</p>', $stripper->stripYiiBlockMarkers($html));
     }
 
+    public function testStripYiiBlockMarkersRemovesCraft6Placeholders(): void
+    {
+        $stripper = new HtmlChromeStripper();
+        $html = '<![CDATA[CRAFT-BLOCK-HEAD]]><p>before</p><![CDATA[CRAFT-BLOCK-BODY-BEGIN]]><p>after</p><![CDATA[CRAFT-BLOCK-BODY-END]]>';
+        $this->assertSame('<p>before</p><p>after</p>', $stripper->stripYiiBlockMarkers($html));
+    }
+
     public function testStripElementsWithClassesRemovesMatchingNodes(): void
     {
         $stripper = new HtmlChromeStripper();

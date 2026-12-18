@@ -2,7 +2,7 @@
 
 namespace anvildev\beacon\migrations;
 
-use craft\db\Migration;
+use anvildev\beacon\db\Migration;
 use craft\db\Query;
 
 /**

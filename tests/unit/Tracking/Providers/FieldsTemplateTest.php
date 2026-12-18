@@ -8,6 +8,7 @@ use anvildev\beacon\tracking\providers\GA4Provider;
 use anvildev\beacon\tracking\providers\GTMProvider;
 use anvildev\beacon\tracking\providers\MatomoProvider;
 use anvildev\beacon\tracking\TrackingScriptProviderInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -27,9 +28,7 @@ final class FieldsTemplateTest extends TestCase
         yield 'custom' => [new CustomScriptProvider()];
     }
 
-    /**
-     * @dataProvider builtInProviders
-     */
+    #[DataProvider('builtInProviders')]
     public function testFieldsTemplateResolvesToExistingFile(TrackingScriptProviderInterface $provider): void
     {
         $template = $provider->getFieldsTemplate();

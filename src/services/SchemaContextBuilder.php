@@ -3,11 +3,9 @@
 namespace anvildev\beacon\services;
 
 use anvildev\beacon\fields\SeoFieldInterface;
+use anvildev\beacon\helpers\FieldTypes;
 use craft\base\ElementInterface;
-use craft\base\FieldInterface;
 use craft\elements\Asset;
-use craft\fields\Assets;
-use craft\fields\BaseRelationField;
 use yii\base\Component;
 
 /**
@@ -86,13 +84,13 @@ class SchemaContextBuilder extends Component
         return $attrs;
     }
 
-    private function fieldValueForContext(ElementInterface $entry, FieldInterface $field, string $handle): mixed
+    private function fieldValueForContext(ElementInterface $entry, object $field, string $handle): mixed
     {
-        if ($field instanceof Assets) {
+        if (FieldTypes::isAssets($field)) {
             return $this->assetsToArray($entry, $handle);
         }
 
-        if ($field instanceof BaseRelationField) {
+        if (FieldTypes::isRelation($field)) {
             return $this->relationsToArray($entry, $handle);
         }
 

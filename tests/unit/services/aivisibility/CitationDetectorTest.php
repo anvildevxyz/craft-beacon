@@ -3,6 +3,7 @@
 namespace anvildev\beacon\tests\unit\services\aivisibility;
 
 use anvildev\beacon\services\aivisibility\CitationDetector;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class CitationDetectorTest extends TestCase
@@ -84,7 +85,7 @@ class CitationDetectorTest extends TestCase
         $this->assertSame(['https://acme.com/page'], $result['matchedUrls']);
     }
 
-    /** @dataProvider superstringProvider */
+    #[DataProvider('superstringProvider')]
     public function testDomainSuperstringsAreNotMentions(string $answer): void
     {
         $result = (new CitationDetector())->detect($answer, ['acme.com'], ['rival.com']);

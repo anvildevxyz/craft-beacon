@@ -9,6 +9,7 @@ use anvildev\beacon\events\BeforeMatchRedirectEvent;
 use anvildev\beacon\models\Redirect;
 use anvildev\beacon\services\RedirectMatcher;
 use anvildev\beacon\services\RedirectService;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionObject;
 
@@ -204,9 +205,7 @@ class RedirectServiceTest extends TestCase
         $this->assertSame([], RedirectService::detectGraphIssues($edges));
     }
 
-    /**
-     * @dataProvider normalizedRedirectPaths
-     */
+    #[DataProvider('normalizedRedirectPaths')]
     public function testNormalizeRedirectPath(string $input, string $expected): void
     {
         $service = new RedirectService(new RedirectMatcher());

@@ -2,6 +2,7 @@
 
 namespace anvildev\beacon\jobs\traits;
 
+use anvildev\beacon\helpers\FieldTypes;
 use anvildev\beacon\helpers\links\KeywordExtractor;
 use anvildev\beacon\helpers\links\VolumeUrlResolver;
 use anvildev\beacon\Plugin;
@@ -280,8 +281,8 @@ trait IndexesEntries
             $class = get_class($field);
             $classLower = strtolower($class);
 
-            // craft\fields\Entries — standard relation field
-            if (str_contains($classLower, 'craft\\fields\\entries')) {
+            // Entries — standard relation field
+            if (FieldTypes::isEntries($field)) {
                 $value = $entry->getFieldValue($field->handle);
                 if ($value instanceof \craft\elements\db\EntryQuery) {
                     foreach ($value->all() as $related) {

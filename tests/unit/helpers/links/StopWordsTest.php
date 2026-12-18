@@ -3,6 +3,7 @@
 namespace anvildev\beacon\tests\unit\helpers\links;
 
 use anvildev\beacon\helpers\links\KeywordExtractor;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class StopWordsTest extends TestCase
@@ -21,14 +22,14 @@ class StopWordsTest extends TestCase
         ];
     }
 
-    /** @dataProvider languageProvider */
+    #[DataProvider('languageProvider')]
     public function testStopWordsFileExists(string $language): void
     {
         $file = dirname(__DIR__, 4) . '/src/helpers/links/stopwords/' . $language . '.php';
         $this->assertFileExists($file, "Stop words file for '{$language}' does not exist.");
     }
 
-    /** @dataProvider languageProvider */
+    #[DataProvider('languageProvider')]
     public function testStopWordsFileReturnsNonEmptyArray(string $language): void
     {
         $file = dirname(__DIR__, 4) . '/src/helpers/links/stopwords/' . $language . '.php';
@@ -38,7 +39,7 @@ class StopWordsTest extends TestCase
         $this->assertNotEmpty($words, "Stop words for '{$language}' should not be empty.");
     }
 
-    /** @dataProvider languageProvider */
+    #[DataProvider('languageProvider')]
     public function testStopWordsFileContainsOnlyStrings(string $language): void
     {
         $file = dirname(__DIR__, 4) . '/src/helpers/links/stopwords/' . $language . '.php';
@@ -49,7 +50,7 @@ class StopWordsTest extends TestCase
         }
     }
 
-    /** @dataProvider languageProvider */
+    #[DataProvider('languageProvider')]
     public function testStopWordsFileContainsAtLeast100Words(string $language): void
     {
         $file = dirname(__DIR__, 4) . '/src/helpers/links/stopwords/' . $language . '.php';
@@ -58,7 +59,7 @@ class StopWordsTest extends TestCase
         $this->assertGreaterThanOrEqual(100, count($words), "Stop words for '{$language}' should contain at least 100 words.");
     }
 
-    /** @dataProvider languageProvider */
+    #[DataProvider('languageProvider')]
     public function testKeywordExtractorWorksWithLanguage(string $language): void
     {
         $extractor = new KeywordExtractor(language: $language);

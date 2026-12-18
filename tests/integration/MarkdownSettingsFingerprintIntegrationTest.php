@@ -10,6 +10,7 @@ use anvildev\beacon\tests\_support\MarkdownEntryFixtures;
 use Craft;
 use craft\elements\Entry;
 use craft\test\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Issue #90: a stored Markdown row must not keep old content after a setting
@@ -93,9 +94,7 @@ class MarkdownSettingsFingerprintIntegrationTest extends TestCase
         $this->assertSame(self::STORED, $this->resolve($entry), 'without the column, the row is served as before');
     }
 
-    /**
-     * @dataProvider contentSettingChanges
-     */
+    #[DataProvider('contentSettingChanges')]
     public function testTheFingerprintChangesWithEachContentSetting(string $key, mixed $value): void
     {
         $before = $this->fingerprint();

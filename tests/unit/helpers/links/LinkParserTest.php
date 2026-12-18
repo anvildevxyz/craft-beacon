@@ -3,6 +3,7 @@
 namespace anvildev\beacon\tests\unit\helpers\links;
 
 use anvildev\beacon\helpers\links\LinkParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class LinkParserTest extends TestCase
@@ -115,7 +116,7 @@ class LinkParserTest extends TestCase
         $this->assertCount(0, $links);
     }
 
-    /** @dataProvider dangerousSchemeProvider */
+    #[DataProvider('dangerousSchemeProvider')]
     public function testExtractLinksFiltersNonHttpSchemes(string $dangerousHref): void
     {
         $html = '<a href="' . $dangerousHref . '">Click</a>';
@@ -123,7 +124,7 @@ class LinkParserTest extends TestCase
         $this->assertCount(0, $links, "Expected $dangerousHref to be filtered");
     }
 
-    /** @dataProvider dangerousSchemeProvider */
+    #[DataProvider('dangerousSchemeProvider')]
     public function testExtractUrlsFiltersNonHttpSchemes(string $dangerousHref): void
     {
         $html = '<a href="' . $dangerousHref . '">Click</a>';

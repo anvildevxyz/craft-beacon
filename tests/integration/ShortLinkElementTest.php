@@ -4,6 +4,7 @@ namespace anvildev\beacon\tests\integration;
 
 use anvildev\beacon\elements\ShortLinkElement;
 use craft\test\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The short-link destination is emitted verbatim as a `Location:` header in the
@@ -14,9 +15,7 @@ use craft\test\TestCase;
  */
 class ShortLinkElementTest extends TestCase
 {
-    /**
-     * @dataProvider unsafeDestinations
-     */
+    #[DataProvider('unsafeDestinations')]
     public function testRejectsUnsafeDestination(string $destination): void
     {
         $link = new ShortLinkElement();
@@ -40,9 +39,7 @@ class ShortLinkElementTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider safeDestinations
-     */
+    #[DataProvider('safeDestinations')]
     public function testAcceptsSafeDestination(string $destination): void
     {
         $link = new ShortLinkElement();

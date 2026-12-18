@@ -7,6 +7,7 @@ use anvildev\beacon\Plugin;
 use anvildev\beacon\services\SitemapService;
 use craft\models\Site;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Stringable;
 use yii\base\Event;
@@ -54,9 +55,7 @@ class RegisterSitemapsEventTest extends TestCase
         $this->assertNull($event->getSitemaps()['blank']->lastmod);
     }
 
-    /**
-     * @dataProvider invalidHandles
-     */
+    #[DataProvider('invalidHandles')]
     public function testRejectsInvalidHandle(string $handle): void
     {
         $this->expectException(InvalidArgumentException::class);

@@ -2,7 +2,7 @@
 
 namespace anvildev\beacon\migrations;
 
-use craft\db\Migration;
+use anvildev\beacon\db\Migration;
 
 /**
  * Adds the entry-type meta mapping tier (issue #61): an

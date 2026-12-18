@@ -1053,14 +1053,12 @@ class BeaconVariable
         if (Craft::$app === null || Plugin::$plugin === null) {
             return;
         }
-        $response = Http::response();
-        $headers = $response->getHeaders();
         if (!empty($meta->robots)) {
-            $headers->set('X-Robots-Tag', implode(', ', $meta->robots));
+            Http::setResponseHeader('X-Robots-Tag', implode(', ', $meta->robots));
         }
         $contentUsage = AiUsagePolicy::contentUsage($meta->aiUsagePolicy);
         if ($contentUsage !== null) {
-            $headers->set('Content-Usage', $contentUsage);
+            Http::setResponseHeader('Content-Usage', $contentUsage);
         }
 
         // LinkHeader strips CR/LF/NUL from each URL, so a stray newline in the
@@ -1076,7 +1074,10 @@ class BeaconVariable
         if ($llmsDescribedByUrl !== null) {
             $links[] = ['url' => $llmsDescribedByUrl, 'rel' => 'describedby'];
         }
-        LinkHeader::apply($response, $links);
+        $linkHeader = LinkHeader::value($links);
+        if ($linkHeader !== null) {
+            Http::setResponseHeader('Link', $linkHeader);
+        }
     }
 
     private function countRenderedTags(SeoMeta $meta): int

@@ -8,6 +8,7 @@ use anvildev\beacon\Plugin;
 use anvildev\beacon\tests\_support\SettingsCacheReset;
 use Craft;
 use craft\test\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Issue #93: a save of the global settings clears the render cache of each
@@ -57,9 +58,7 @@ class SettingsRenderCacheInvalidationIntegrationTest extends TestCase
         $this->assertCached([RenderCacheType::Schemamap, RenderCacheType::Sitemap]);
     }
 
-    /**
-     * @dataProvider identityChanges
-     */
+    #[DataProvider('identityChanges')]
     public function testAChangedIdentitySettingClearsTheSchemamapCache(callable $change): void
     {
         $this->saveSettings($change);

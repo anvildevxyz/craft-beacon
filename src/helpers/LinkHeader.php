@@ -25,6 +25,20 @@ final class LinkHeader
      */
     public static function apply(Response $response, array $links): void
     {
+        $value = self::value($links);
+        if ($value === null) {
+            return;
+        }
+        $response->headers->set('Link', $value);
+    }
+
+    /**
+     * Builds the `Link` header value, or null when no link has a URL.
+     *
+     * @param list<array{url: string, rel: string, type?: string}> $links
+     */
+    public static function value(array $links): ?string
+    {
         $parts = [];
         foreach ($links as $link) {
             $url = str_replace(["\0", '<', '>'], '', Strings::stripLineBreaks($link['url']));
@@ -38,8 +52,8 @@ final class LinkHeader
             $parts[] = $value;
         }
         if ($parts === []) {
-            return;
+            return null;
         }
-        $response->headers->set('Link', implode(', ', $parts));
+        return implode(', ', $parts);
     }
 }

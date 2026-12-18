@@ -2,8 +2,8 @@
 
 namespace anvildev\beacon\migrations;
 
+use anvildev\beacon\db\Migration;
 use Craft;
-use craft\db\Migration;
 
 /**
  * Makes `beacon_render_cache.contentKey` NOT NULL (empty string for the

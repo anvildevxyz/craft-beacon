@@ -12,17 +12,41 @@ use anvildev\beacon\Plugin;
 use Craft;
 use craft\base\ElementInterface;
 use craft\elements\Entry;
+use craft\events\TemplateEvent;
 use craft\web\Application as WebApplication;
+use craft\web\View;
+use Illuminate\Contracts\Support\Responsable;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use yii\base\ActionEvent;
 use yii\base\Event;
 use yii\base\Module;
+use yii\web\Response;
 use yii\web\TooManyRequestsHttpException;
 
 final class GeoMarkdownNegotiator
 {
     public static function attach(): void
     {
+        // Craft 6 renders element pages through a Laravel route, so no Yii
+        // action runs for them. The page-template event fires there instead.
+        if (self::isCraft6()) {
+            Event::on(View::class, View::EVENT_BEFORE_RENDER_PAGE_TEMPLATE, [self::class, 'maybeMarkdownForPage']);
+            return;
+        }
+
         Event::on(WebApplication::class, Module::EVENT_BEFORE_ACTION, [self::class, 'maybeMarkdown']);
+    }
+
+    /**
+     * Craft 6 entry point: runs before the matched element's page template renders.
+     */
+    public static function maybeMarkdownForPage(TemplateEvent $event): void
+    {
+        if (!$event->isValid) {
+            return;
+        }
+
+        self::negotiate();
     }
 
     /**
@@ -44,6 +68,11 @@ final class GeoMarkdownNegotiator
             return;
         }
 
+        self::negotiate();
+    }
+
+    private static function negotiate(): void
+    {
         $plugin = Plugin::$plugin;
         $app = Craft::$app;
         $req = Http::request();
@@ -64,7 +93,7 @@ final class GeoMarkdownNegotiator
             $resp = Http::response();
             $resp->statusCode = 429;
             $resp->content = 'Rate limit exceeded.';
-            $app->end(0, $resp);
+            self::send($resp);
         }
 
         $element = $app->getUrlManager()->getMatchedElement();
@@ -118,7 +147,26 @@ final class GeoMarkdownNegotiator
             siteId: $siteId,
         );
 
-        $app->end(0, $response);
+        self::send($response);
+    }
+
+    /**
+     * Ends the request with the given response. On Craft 6 the response goes
+     * back to Laravel as an HTTP response exception, because the page route
+     * is not a Yii action and `end()` cannot replace its output there.
+     */
+    private static function send(Response $response): void
+    {
+        if (self::isCraft6() && $response instanceof Responsable) {
+            throw new HttpResponseException($response->toResponse(request()));
+        }
+
+        Craft::$app->end(0, $response);
+    }
+
+    private static function isCraft6(): bool
+    {
+        return class_exists(\CraftCms\Cms\Route\MatchedElement::class);
     }
 
     /**

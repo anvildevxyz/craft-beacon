@@ -6,6 +6,8 @@ use anvildev\beacon\elements\db\ShortLinkQuery;
 use anvildev\beacon\helpers\BeaconPermissions;
 use anvildev\beacon\helpers\ShortLinkSlug;
 use anvildev\beacon\records\ShortLinkRecord;
+use anvildev\beacon\traits\SafeYiiElementHooks;
+use anvildev\beacon\validators\LegacyElementRules;
 use Craft;
 use craft\base\Element;
 use craft\elements\actions\Delete;
@@ -13,6 +15,7 @@ use craft\elements\actions\SetStatus;
 use craft\helpers\Db;
 use craft\helpers\Html;
 use craft\helpers\UrlHelper;
+use CraftCms\RulesetValidation\Attributes\Ruleset;
 use DateTime;
 
 /**
@@ -21,8 +24,11 @@ use DateTime;
  * @phpstan-import-type ElementTableAttributeMap from \anvildev\beacon\types\ArrayShapes
  * @phpstan-import-type YiiModelRule from \anvildev\beacon\elements\ElementArrayShapes
  */
+#[Ruleset(LegacyElementRules::class)]
 class ShortLinkElement extends Element
 {
+    use SafeYiiElementHooks;
+
     use BeaconElementPermissionsTrait;
     use HasPropagationTrait;
     use ValidatesRedirectLinkTrait;
@@ -36,10 +42,17 @@ class ShortLinkElement extends Element
     public ?DateTime $expiresAt = null;
     public ?string $note = null;
 
-    /** @return list<string> */
+    /**
+     * Craft 6's element base has no `datetimeAttributes()`, so the parent call
+     * is guarded like the other Yii hooks in {@see SafeYiiElementHooks}.
+     *
+     * @return list<string>
+     */
     public function datetimeAttributes(): array
     {
-        return [...parent::datetimeAttributes(), 'expiresAt'];
+        $parent = method_exists(parent::class, 'datetimeAttributes') ? parent::datetimeAttributes() : [];
+
+        return [...$parent, 'expiresAt'];
     }
 
     public static function displayName(): string
@@ -95,7 +108,7 @@ class ShortLinkElement extends Element
     /** @return YiiModelRule */
     protected function defineRules(): array
     {
-        $rules = parent::defineRules();
+        $rules = $this->safeParentDefineRules();
         $rules[] = ['slug', 'required'];
         $rules[] = ['slug', 'validateSlug'];
         $rules[] = ['destination', 'required'];
