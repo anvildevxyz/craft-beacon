@@ -1,6 +1,6 @@
 # Beacon
 
-**SEO and GEO for Craft 5** — meta, schema, redirects, llms.txt, AI crawler controls. CP-first, API-first, PHPBench-verified performance budgets on every PR.
+**SEO and GEO for Craft 6** — meta, schema, redirects, llms.txt, AI crawler controls. CP-first, API-first, PHPBench-verified performance budgets on every PR.
 
 ## Why Beacon
 
@@ -23,8 +23,8 @@ Numbers from `bench/baseline.json` (PHPBench, PHP 8.4). CI enforces the budget o
 
 ## Requirements
 
-- PHP 8.2 or newer
-- Craft CMS 5.0 or newer
+- PHP 8.5 or newer
+- Craft CMS 6.0.0-beta.1 or newer (use Beacon 1.x for Craft 5)
 - Craft Commerce (optional) — enables product URLs in the sitemap
 
 ## Install

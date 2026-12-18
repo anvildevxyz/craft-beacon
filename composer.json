@@ -1,7 +1,7 @@
 {
     "name": "anvildev/craft-beacon",
-    "description": "SEO and GEO for Craft 5 — meta, schema, redirects, llms.txt, AI crawler controls. API-first, with PHPBench-enforced performance budgets.",
-    "version": "1.9.0",
+    "description": "SEO and GEO for Craft 6 — meta, schema, redirects, llms.txt, AI crawler controls. API-first, with PHPBench-enforced performance budgets.",
+    "version": "2.0.0-beta.1",
     "type": "craft-plugin",
     "license": "proprietary",
     "keywords": ["craft", "cms", "craftcms", "seo", "geo", "schema", "llms.txt"],
@@ -16,16 +16,17 @@
         "docs": "https://github.com/anvildevxyz/craft-beacon"
     },
     "require": {
-        "php": "^8.2",
-        "craftcms/cms": "^5.0 || ^6.0",
+        "php": "^8.5",
+        "craftcms/cms": "^6.0.0-beta.1",
+        "craftcms/yii2-adapter": "^6.0.0-beta.1",
         "league/html-to-markdown": "^5.1"
     },
     "suggest": {
         "craftcms/commerce": "Enable optional product sitemap integration (`beacon.sitemap.commerce.enabled`)."
     },
     "require-dev": {
-        "phpunit/phpunit": "^10.5",
-        "phpstan/phpstan": "^1.11",
+        "phpunit/phpunit": "^12.0",
+        "phpstan/phpstan": "^2.0",
         "craftcms/phpstan": "dev-main",
         "craftcms/ecs": "dev-main",
         "phpbench/phpbench": "^1.2",
@@ -59,7 +60,7 @@
             "craftcms/plugin-installer": true
         },
         "platform": {
-            "php": "8.2"
+            "php": "8.5"
         }
     },
     "scripts": {

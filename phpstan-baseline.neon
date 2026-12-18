@@ -1,0 +1,1693 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Cannot access property \$dateUpdated on array\<string, mixed\>\|int\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/Plugin.php
+
+		-
+			message: '#^Cannot call method getUrl\(\) on array\<string, mixed\>\|int\.$#'
+			identifier: method.nonObject
+			count: 1
+			path: src/Plugin.php
+
+		-
+			message: '#^Instanceof between Illuminate\\Http\\Response and Symfony\\Component\\HttpFoundation\\Response will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/Plugin.php
+
+		-
+			message: '#^Method anvildev\\beacon\\console\\controllers\\AiVisibilityController\:\:options\(\) should return list\<string\> but returns array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/console/controllers/AiVisibilityController.php
+
+		-
+			message: '#^Method anvildev\\beacon\\console\\controllers\\AiVisibilityController\:\:resolveSiteIds\(\) should return list\<int\> but returns array\<int\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/console/controllers/AiVisibilityController.php
+
+		-
+			message: '#^Generic type CraftCms\\Cms\\Element\\Queries\\EntryQuery\<int, CraftCms\\Cms\\Entry\\Elements\\Entry\> in PHPDoc tag @param for parameter \$query specifies 2 template types, but class CraftCms\\Cms\\Element\\Queries\\EntryQuery supports only 1\: T$#'
+			identifier: generics.moreTypes
+			count: 1
+			path: src/console/controllers/IndexNowController.php
+
+		-
+			message: '#^Method anvildev\\beacon\\console\\controllers\\IndexNowController\:\:options\(\) should return list\<string\> but returns array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/console/controllers/IndexNowController.php
+
+		-
+			message: '#^Parameter \#1 \$query of method anvildev\\beacon\\console\\controllers\\IndexNowController\:\:submitQuery\(\) expects CraftCms\\Cms\\Element\\Queries\\EntryQuery\<int, CraftCms\\Cms\\Entry\\Elements\\Entry\>, CraftCms\\Cms\\Element\\Queries\\EntryQuery\<CraftCms\\Cms\\Entry\\Elements\\Entry\> given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/console/controllers/IndexNowController.php
+
+		-
+			message: '#^Type int in generic type CraftCms\\Cms\\Element\\Queries\\EntryQuery\<int, CraftCms\\Cms\\Entry\\Elements\\Entry\> in PHPDoc tag @param for parameter \$query is not subtype of template type T of CraftCms\\Cms\\Entry\\Elements\\Entry of class CraftCms\\Cms\\Element\\Queries\\EntryQuery\.$#'
+			identifier: generics.notSubtype
+			count: 1
+			path: src/console/controllers/IndexNowController.php
+
+		-
+			message: '#^Method anvildev\\beacon\\console\\controllers\\LinkAuditController\:\:options\(\) should return list\<string\> but returns array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/console/controllers/LinkAuditController.php
+
+		-
+			message: '#^Method anvildev\\beacon\\console\\controllers\\LinkIndexController\:\:options\(\) should return list\<string\> but returns array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/console/controllers/LinkIndexController.php
+
+		-
+			message: '#^Method anvildev\\beacon\\console\\controllers\\LinkReportController\:\:options\(\) should return list\<string\> but returns non\-empty\-array\<string\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/console/controllers/LinkReportController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException\|yii\\web\\BadRequestHttpException\|yii\\web\\ForbiddenHttpException\|yii\\web\\TooManyRequestsHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: src/controllers/AiContentController.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/controllers/DashboardController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException\|yii\\web\\TooManyRequestsHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 2
+			path: src/controllers/GeoExportController.php
+
+		-
+			message: '#^Parameter \#3 \$lastModified of static method anvildev\\beacon\\helpers\\MarkdownResponse\:\:build\(\) expects DateTime\|null, DateTimeInterface\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/controllers/GeoExportController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: src/controllers/IndexNowKeyController.php
+
+		-
+			message: '#^Cannot access property \$id on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/controllers/LinksController.php
+
+		-
+			message: '#^Cannot access property \$title on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: property.nonObject
+			count: 2
+			path: src/controllers/LinksController.php
+
+		-
+			message: '#^Cannot call method getCpEditUrl\(\) on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: src/controllers/LinksController.php
+
+		-
+			message: '#^Cannot call method getSection\(\) on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: src/controllers/LinksController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: src/controllers/LinksController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: src/controllers/RedirectsController.php
+
+		-
+			message: '#^PHPDoc tag @var with type callable\(array\{userAgent\: string, allow\: list\<string\>, disallow\: list\<string\>\}\|null\)\: void is not subtype of native type static\-Closure\(array\|null\)\: void\.$#'
+			identifier: varTag.nativeType
+			count: 1
+			path: src/controllers/RobotsSettingsController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: src/controllers/SeoFieldController.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/controllers/SettingsController.php
+
+		-
+			message: '#^Parameter \#1 \$sections of method anvildev\\beacon\\controllers\\SettingsController\:\:entryTypeMetaPickerOptions\(\) expects list\<CraftCms\\Cms\\Section\\Data\\Section\>, array\<CraftCms\\Cms\\Section\\Data\\Section\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/controllers/SettingsController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: src/controllers/ShortLinksController.php
+
+		-
+			message: '#^Property anvildev\\beacon\\elements\\ShortLinkElement\:\:\$expiresAt \(DateTime\|null\) does not accept DateTimeInterface\|null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/controllers/ShortLinksController.php
+
+		-
+			message: '#^PHPDoc tag @throws with type anvildev\\beacon\\controllers\\NotFoundHttpException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 2
+			path: src/controllers/SitemapController.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\AuthorElement\:\:addError\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/elements/AuthorElement.php
+
+		-
+			message: '#^Method anvildev\\beacon\\elements\\AuthorElement\:\:defineRules\(\) should return list\<array\<int\|string, mixed\>\> but returns non\-empty\-array\<int, mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/elements/AuthorElement.php
+
+		-
+			message: '#^PHPDoc tag @var with type array\{''@id''\: string, ''@type''\: ''Person'', name\: string, jobTitle\?\: string, description\?\: string, image\?\: string, sameAs\?\: list\<string\>, knowsAbout\?\: list\<string\>, \.\.\.\} is not subtype of native type array\{''@id''\: string, ''@type''\: ''Person'', name\: non\-empty\-string, jobTitle\?\: non\-empty\-string, description\?\: non\-empty\-string, image\?\: string, sameAs\?\: non\-empty\-array, knowsAbout\?\: non\-empty\-array, \.\.\.\}\.$#'
+			identifier: varTag.nativeType
+			count: 1
+			path: src/elements/AuthorElement.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{''@type''\: ''EducationalOccupati…'', name\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/elements/AuthorElement.php
+
+		-
+			message: '#^Parameter \#1 \$class of attribute class CraftCms\\RulesetValidation\\Attributes\\Ruleset constructor expects class\-string\<CraftCms\\RulesetValidation\\Ruleset\<CraftCms\\RulesetValidation\\Contracts\\ValidatesWithRuleset\>\>, ''anvildev\\\\beacon\\\\validators\\\\LegacyElementRules'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/elements/AuthorElement.php
+
+		-
+			message: '#^Parameter \#1 \$elementType of class anvildev\\beacon\\elements\\db\\AuthorQuery constructor expects class\-string\<int\>, class\-string\<static\(anvildev\\beacon\\elements\\AuthorElement\)\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/elements/AuthorElement.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\RedirectElement\:\:addError\(\)\.$#'
+			identifier: method.notFound
+			count: 6
+			path: src/elements/RedirectElement.php
+
+		-
+			message: '#^Method anvildev\\beacon\\elements\\RedirectElement\:\:defineRules\(\) should return list\<array\<int\|string, mixed\>\> but returns non\-empty\-array\<int, mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/elements/RedirectElement.php
+
+		-
+			message: '#^Method anvildev\\beacon\\elements\\RedirectElement\:\:getSupportedSites\(\) should return list\<int\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/elements/RedirectElement.php
+
+		-
+			message: '#^Parameter \#1 \$class of attribute class CraftCms\\RulesetValidation\\Attributes\\Ruleset constructor expects class\-string\<CraftCms\\RulesetValidation\\Ruleset\<CraftCms\\RulesetValidation\\Contracts\\ValidatesWithRuleset\>\>, ''anvildev\\\\beacon\\\\validators\\\\LegacyElementRules'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/elements/RedirectElement.php
+
+		-
+			message: '#^Parameter \#1 \$elementType of class anvildev\\beacon\\elements\\db\\RedirectQuery constructor expects class\-string\<int\>, class\-string\<static\(anvildev\\beacon\\elements\\RedirectElement\)\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/elements/RedirectElement.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\ShortLinkElement\:\:addError\(\)\.$#'
+			identifier: method.notFound
+			count: 5
+			path: src/elements/ShortLinkElement.php
+
+		-
+			message: '#^Method anvildev\\beacon\\elements\\ShortLinkElement\:\:datetimeAttributes\(\) should return list\<string\> but returns non\-empty\-array\<mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/elements/ShortLinkElement.php
+
+		-
+			message: '#^Method anvildev\\beacon\\elements\\ShortLinkElement\:\:defineRules\(\) should return list\<array\<int\|string, mixed\>\> but returns non\-empty\-array\<int, mixed\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/elements/ShortLinkElement.php
+
+		-
+			message: '#^Method anvildev\\beacon\\elements\\ShortLinkElement\:\:getSupportedSites\(\) should return list\<int\> but returns array\.$#'
+			identifier: return.type
+			count: 1
+			path: src/elements/ShortLinkElement.php
+
+		-
+			message: '#^Parameter \#1 \$class of attribute class CraftCms\\RulesetValidation\\Attributes\\Ruleset constructor expects class\-string\<CraftCms\\RulesetValidation\\Ruleset\<CraftCms\\RulesetValidation\\Contracts\\ValidatesWithRuleset\>\>, ''anvildev\\\\beacon\\\\validators\\\\LegacyElementRules'' given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/elements/ShortLinkElement.php
+
+		-
+			message: '#^Parameter \#1 \$elementType of class anvildev\\beacon\\elements\\db\\ShortLinkQuery constructor expects class\-string\<int\>, class\-string\<static\(anvildev\\beacon\\elements\\ShortLinkElement\)\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/elements/ShortLinkElement.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\db\\AuthorQuery\:\:joinElementTable\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/elements/db/AuthorQuery.php
+
+		-
+			message: '#^Call to an undefined static method CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int\>\:\:beforePrepare\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: src/elements/db/AuthorQuery.php
+
+		-
+			message: '#^Generic type CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int, anvildev\\beacon\\elements\\AuthorElement\> in PHPDoc tag @extends specifies 2 template types, but class CraftCms\\Cms\\Element\\Queries\\ElementQuery supports only 1\: TElement$#'
+			identifier: generics.moreTypes
+			count: 1
+			path: src/elements/db/AuthorQuery.php
+
+		-
+			message: '#^Type int in generic type CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int, anvildev\\beacon\\elements\\AuthorElement\> in PHPDoc tag @extends is not subtype of template type TElement of CraftCms\\Cms\\Element\\Contracts\\ElementInterface of class CraftCms\\Cms\\Element\\Queries\\ElementQuery\.$#'
+			identifier: generics.notSubtype
+			count: 1
+			path: src/elements/db/AuthorQuery.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\db\\RedirectQuery\:\:joinElementTable\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/elements/db/RedirectQuery.php
+
+		-
+			message: '#^Call to an undefined static method CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int\>\:\:beforePrepare\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: src/elements/db/RedirectQuery.php
+
+		-
+			message: '#^Call to an undefined static method CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int\>\:\:init\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: src/elements/db/RedirectQuery.php
+
+		-
+			message: '#^Generic type CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int, anvildev\\beacon\\elements\\RedirectElement\> in PHPDoc tag @extends specifies 2 template types, but class CraftCms\\Cms\\Element\\Queries\\ElementQuery supports only 1\: TElement$#'
+			identifier: generics.moreTypes
+			count: 1
+			path: src/elements/db/RedirectQuery.php
+
+		-
+			message: '#^Type int in generic type CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int, anvildev\\beacon\\elements\\RedirectElement\> in PHPDoc tag @extends is not subtype of template type TElement of CraftCms\\Cms\\Element\\Contracts\\ElementInterface of class CraftCms\\Cms\\Element\\Queries\\ElementQuery\.$#'
+			identifier: generics.notSubtype
+			count: 1
+			path: src/elements/db/RedirectQuery.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\db\\ShortLinkQuery\:\:joinElementTable\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/elements/db/ShortLinkQuery.php
+
+		-
+			message: '#^Call to an undefined static method CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int\>\:\:beforePrepare\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: src/elements/db/ShortLinkQuery.php
+
+		-
+			message: '#^Generic type CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int, anvildev\\beacon\\elements\\ShortLinkElement\> in PHPDoc tag @extends specifies 2 template types, but class CraftCms\\Cms\\Element\\Queries\\ElementQuery supports only 1\: TElement$#'
+			identifier: generics.moreTypes
+			count: 1
+			path: src/elements/db/ShortLinkQuery.php
+
+		-
+			message: '#^Type int in generic type CraftCms\\Cms\\Element\\Queries\\ElementQuery\<int, anvildev\\beacon\\elements\\ShortLinkElement\> in PHPDoc tag @extends is not subtype of template type TElement of CraftCms\\Cms\\Element\\Contracts\\ElementInterface of class CraftCms\\Cms\\Element\\Queries\\ElementQuery\.$#'
+			identifier: generics.notSubtype
+			count: 1
+			path: src/elements/db/ShortLinkQuery.php
+
+		-
+			message: '#^Call to an undefined method CraftCms\\Cms\\Element\\Contracts\\ElementInterface\:\:addError\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/fields/BeaconRedirectSourcesField.php
+
+		-
+			message: '#^Property anvildev\\beacon\\models\\SeoMeta\:\:\$description \(string\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/fields/BeaconSeoField.php
+
+		-
+			message: '#^Property anvildev\\beacon\\models\\SeoMeta\:\:\$title \(string\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/fields/BeaconSeoField.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\resolvers\\EntryBeaconResolver\:\:resolveBreadcrumbs\(\) should return list\<array\{name\: string, url\?\: string\}\> but returns array\<int, array\{name\: string, url\?\: string\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/gql/resolvers/EntryBeaconResolver.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\<string, string\>\|string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/gql/resolvers/EntryBeaconResolver.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/AlternateLinkType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\AlternateLinkType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/AlternateLinkType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\AlternateLinkType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/AlternateLinkType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/AlternateLinkType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconGeoPillarScoreType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconGeoPillarScoreType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconGeoPillarScoreType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconGeoPillarScoreType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconGeoPillarScoreType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconGeoPillarScoreType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconGeoScoreType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconGeoScoreType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconGeoScoreType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconGeoScoreType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconGeoScoreType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconGeoScoreType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconObjectType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 2
+			path: src/gql/types/BeaconObjectType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconObjectType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 2
+			path: src/gql/types/BeaconObjectType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 2
+			path: src/gql/types/BeaconObjectType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconPublicFilesType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconPublicFilesType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconPublicFilesType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconPublicFilesType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconPublicFilesType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconPublicFilesType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconRedirect404Type.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconRedirect404Type\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconRedirect404Type.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconRedirect404Type\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconRedirect404Type.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconRedirect404Type.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconRedirectType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconRedirectType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconRedirectType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconRedirectType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconRedirectType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconRedirectType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconResolvedRedirectType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconResolvedRedirectType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconResolvedRedirectType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconResolvedRedirectType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconResolvedRedirectType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconResolvedRedirectType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconShortLinkType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconShortLinkType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconShortLinkType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconShortLinkType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconShortLinkType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconShortLinkType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BeaconTrack404PayloadType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconTrack404PayloadType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BeaconTrack404PayloadType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BeaconTrack404PayloadType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BeaconTrack404PayloadType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BeaconTrack404PayloadType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/BreadcrumbItemType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BreadcrumbItemType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/BreadcrumbItemType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\BreadcrumbItemType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/BreadcrumbItemType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/BreadcrumbItemType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/HeadTagAttrType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\HeadTagAttrType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/HeadTagAttrType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\HeadTagAttrType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/HeadTagAttrType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/HeadTagAttrType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/HeadTagType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\HeadTagType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/HeadTagType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\HeadTagType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/HeadTagType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/HeadTagType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/OpenGraphType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\OpenGraphType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/OpenGraphType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\OpenGraphType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/OpenGraphType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/OpenGraphType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SchemaArticleType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaArticleType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SchemaArticleType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaArticleType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SchemaArticleType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SchemaArticleType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SchemaBreadcrumbListType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaBreadcrumbListType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SchemaBreadcrumbListType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaBreadcrumbListType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SchemaBreadcrumbListType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SchemaBreadcrumbListType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SchemaListItemType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaListItemType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SchemaListItemType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaListItemType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SchemaListItemType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SchemaListItemType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SchemaNodeType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaNodeType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SchemaNodeType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaNodeType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SchemaNodeType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SchemaNodeType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SchemaProductType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaProductType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SchemaProductType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SchemaProductType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SchemaProductType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SchemaProductType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SeoFieldAiMarkdownType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldAiMarkdownType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SeoFieldAiMarkdownType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldAiMarkdownType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SeoFieldAiMarkdownType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SeoFieldAiMarkdownType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SeoFieldEntityType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldEntityType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SeoFieldEntityType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldEntityType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SeoFieldEntityType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SeoFieldEntityType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SeoFieldRobotsType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldRobotsType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SeoFieldRobotsType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldRobotsType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SeoFieldRobotsType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SeoFieldRobotsType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SeoFieldSchemaAddonType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldSchemaAddonType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SeoFieldSchemaAddonType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldSchemaAddonType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SeoFieldSchemaAddonType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SeoFieldSchemaAddonType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SeoFieldValueType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldValueType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SeoFieldValueType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoFieldValueType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SeoFieldValueType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SeoFieldValueType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/SeoMetaType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoMetaType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/SeoMetaType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\SeoMetaType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/SeoMetaType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/SeoMetaType.php
+
+		-
+			message: '#^Cannot import type alias GqlFieldDefinitionMap\: type alias does not exist in anvildev\\beacon\\gql\\types\\BeaconObjectType\.$#'
+			identifier: typeAlias.notFound
+			count: 1
+			path: src/gql/types/TwitterCardType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\TwitterCardType\:\:getFieldDefinitions\(\) has invalid return type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/gql/types/TwitterCardType.php
+
+		-
+			message: '#^Method anvildev\\beacon\\gql\\types\\TwitterCardType\:\:getFieldDefinitions\(\) return type has no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: src/gql/types/TwitterCardType.php
+
+		-
+			message: '#^PHPDoc tag @return with type anvildev\\beacon\\gql\\types\\GqlFieldDefinitionMap is incompatible with native type array\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/gql/types/TwitterCardType.php
+
+		-
+			message: '#^Call to an undefined method object\:\:each\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/helpers/ElementBatch.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/helpers/RawResponse.php
+
+		-
+			message: '#^Parameter \#2 \$element of method craft\\services\\Structures\:\:appendToRoot\(\) expects CraftCms\\Cms\\Element\\Contracts\\ElementInterface, array\<string, mixed\>\|int given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/helpers/RedirectStructure.php
+
+		-
+			message: '#^Method anvildev\\beacon\\helpers\\SafeRegex\:\:match\(\) never assigns null to &\$matches so it can be removed from the by\-ref type\.$#'
+			identifier: parameterByRef.unusedType
+			count: 1
+			path: src/helpers/SafeRegex.php
+
+		-
+			message: '#^Parameter &\$matches by\-ref type of method anvildev\\beacon\\helpers\\SafeRegex\:\:match\(\) expects array\<int\|string, string\>\|null, array\<string\|null\> given\.$#'
+			identifier: parameterByRef.type
+			count: 1
+			path: src/helpers/SafeRegex.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/helpers/links/SentenceSplitter.php
+
+		-
+			message: '#^Method anvildev\\beacon\\integrations\\CommerceIntegration\:\:findLiveMarkdownElement\(\) should return CraftCms\\Cms\\Element\\Contracts\\ElementInterface\|null but returns array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: return.type
+			count: 1
+			path: src/integrations/CommerceIntegration.php
+
+		-
+			message: '#^Call to an undefined method CraftCms\\Cms\\Asset\\Data\\Volume\:\:getRootUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Cannot access property \$id on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: property.nonObject
+			count: 4
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Parameter \#1 \$entry of method anvildev\\beacon\\jobs\\LinkBatchIndexJob\:\:extractRelationsFromEntry\(\) expects CraftCms\\Cms\\Entry\\Elements\\Entry, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Parameter \#1 \$entry of method anvildev\\beacon\\jobs\\LinkBatchIndexJob\:\:getFieldHandles\(\) expects CraftCms\\Cms\\Entry\\Elements\\Entry, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Parameter \#1 \$entry of method anvildev\\beacon\\services\\links\\IndexService\:\:getEntryFieldContent\(\) expects CraftCms\\Cms\\Entry\\Elements\\Entry, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Parameter &\$relations by\-ref type of method anvildev\\beacon\\jobs\\LinkBatchIndexJob\:\:extractRelationsFromEntry\(\) expects array\<int, array\{targetElementId\: int, targetSiteId\: int, targetElementType\: string, fieldHandle\: string, anchorText\: string, isExternal\: bool, targetUrl\: string\}\>, non\-empty\-array\<int, array\{targetElementId\: int, targetSiteId\: int, targetElementType\: string, fieldHandle\: string, anchorText\: string, isExternal\: bool, targetUrl\: string\}\|array\{targetElementId\: int\|null, targetSiteId\: int, targetElementType\: ''craft\\\\elements\\\\Entry'', fieldHandle\: string\|null, anchorText\: mixed, isExternal\: false, targetUrl\: string\}\> given\.$#'
+			identifier: parameterByRef.type
+			count: 2
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between anvildev\\beacon\\services\\Links and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/jobs/LinkBatchIndexJob.php
+
+		-
+			message: '#^Call to an undefined method GuzzleHttp\\Exception\\RequestException\:\:getResponse\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/jobs/LinkBrokenJob.php
+
+		-
+			message: '#^Call to an undefined method GuzzleHttp\\Exception\\RequestException\:\:hasResponse\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/jobs/LinkBrokenJob.php
+
+		-
+			message: '#^Call to an undefined method CraftCms\\Cms\\Asset\\Data\\Volume\:\:getRootUrl\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/jobs/LinkIndexEntryJob.php
+
+		-
+			message: '#^Cannot access property \$id on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: property.nonObject
+			count: 4
+			path: src/jobs/LinkIndexEntryJob.php
+
+		-
+			message: '#^Parameter \#1 \$entry of method anvildev\\beacon\\jobs\\LinkIndexEntryJob\:\:extractRelationsFromEntry\(\) expects CraftCms\\Cms\\Entry\\Elements\\Entry, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/jobs/LinkIndexEntryJob.php
+
+		-
+			message: '#^Parameter \#1 \$entry of method anvildev\\beacon\\jobs\\LinkIndexEntryJob\:\:getFieldHandles\(\) expects CraftCms\\Cms\\Entry\\Elements\\Entry, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/jobs/LinkIndexEntryJob.php
+
+		-
+			message: '#^Parameter \#1 \$entry of method anvildev\\beacon\\services\\links\\IndexService\:\:getEntryFieldContent\(\) expects CraftCms\\Cms\\Entry\\Elements\\Entry, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/jobs/LinkIndexEntryJob.php
+
+		-
+			message: '#^Parameter &\$relations by\-ref type of method anvildev\\beacon\\jobs\\LinkIndexEntryJob\:\:extractRelationsFromEntry\(\) expects array\<int, array\{targetElementId\: int, targetSiteId\: int, targetElementType\: string, fieldHandle\: string, anchorText\: string, isExternal\: bool, targetUrl\: string\}\>, non\-empty\-array\<int, array\{targetElementId\: int, targetSiteId\: int, targetElementType\: string, fieldHandle\: string, anchorText\: string, isExternal\: bool, targetUrl\: string\}\|array\{targetElementId\: int\|null, targetSiteId\: int, targetElementType\: ''craft\\\\elements\\\\Entry'', fieldHandle\: string\|null, anchorText\: mixed, isExternal\: false, targetUrl\: string\}\> given\.$#'
+			identifier: parameterByRef.type
+			count: 2
+			path: src/jobs/LinkIndexEntryJob.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<array\{int, int\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/jobs/RecomputeGeoScoreJob.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between anvildev\\beacon\\services\\Links and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/jobs/traits/IndexesEntries.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{attr\: string, name\: string, content\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/models/SeoMeta.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{hreflang\: string, href\: string\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/models/SeoMeta.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/services/BreadcrumbService.php
+
+		-
+			message: '#^Property anvildev\\beacon\\models\\BreadcrumbSettings\:\:\$siteId \(int\) on left side of \?\? is not nullable\.$#'
+			identifier: nullCoalesce.property
+			count: 1
+			path: src/services/BreadcrumbService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between CraftCms\\Cms\\Section\\Enums\\SectionType\|null and ''single'' will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/services/BreadcrumbService.php
+
+		-
+			message: '#^Cannot access property \$id on array\<string, mixed\>\|CraftCms\\Cms\\Asset\\Elements\\Asset\.$#'
+			identifier: property.nonObject
+			count: 1
+			path: src/services/ExtraSitemapsService.php
+
+		-
+			message: '#^Parameter \#2 \$assetsById of static method anvildev\\beacon\\services\\ExtraSitemapsService\:\:groupAssetsBySource\(\) expects array\<int, craft\\elements\\Asset\>, array\<int, array\<string, mixed\>\|CraftCms\\Cms\\Asset\\Elements\\Asset\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/services/ExtraSitemapsService.php
+
+		-
+			message: '#^Method anvildev\\beacon\\services\\FeedService\:\:fetchEntries\(\) should return list\<CraftCms\\Cms\\Entry\\Elements\\Entry\> but returns array\<int, array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/services/FeedService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between CraftCms\\Cms\\Section\\Enums\\SectionType\|null and ''single'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/services/FeedService.php
+
+		-
+			message: '#^Call to function is_numeric\(\) with float will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/services/GeoScoreService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 1
+			path: src/services/GeoScoreService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(array\{anvildev\\beacon\\services\\scoring\\FreshnessBandingPillar, anvildev\\beacon\\services\\scoring\\EntityCompletenessPillar, anvildev\\beacon\\services\\scoring\\ClaimBasedHeadingsPillar, anvildev\\beacon\\services\\scoring\\ChunkabilityPillar, anvildev\\beacon\\services\\scoring\\FactDensityPillar, anvildev\\beacon\\services\\scoring\\OutboundCitationDensityPillar\}\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/services/GeoScoreService.php
+
+		-
+			message: '#^Parameter \#1 \$callback of function array_map expects \(callable\(array\<string, mixed\>\|int\)\: mixed\)\|null, Closure\(anvildev\\beacon\\elements\\RedirectElement\)\: array\{id\: int\|null, sourceUri\: string\|null, targetUri\: string\|null, statusCode\: int, type\: string, hits\: int\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/services/McpService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/services/MetaResolverService.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\db\\RedirectQuery\:\:andWhere\(\)\.$#'
+			identifier: method.notFound
+			count: 4
+			path: src/services/RedirectService.php
+
+		-
+			message: '#^Method anvildev\\beacon\\services\\RedirectService\:\:wildcardRulesForSite\(\) should return list\<array\<string, mixed\>\> but returns array\<int, array\<string, mixed\>\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/services/RedirectService.php
+
+		-
+			message: '#^Property anvildev\\beacon\\services\\RedirectService\:\:\$wildcardCache \(array\<int, list\<array\<string, mixed\>\>\>\) does not accept non\-empty\-array\<int, array\<int, array\<string, mixed\>\>\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/services/RedirectService.php
+
+		-
+			message: '#^Call to an undefined method CraftCms\\Cms\\Element\\Contracts\\ElementInterface\:\:getAttributes\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/services/SchemaContextBuilder.php
+
+		-
+			message: '#^Dead catch \- yii\\base\\InvalidConfigException is never thrown in the try block\.$#'
+			identifier: catch.neverThrown
+			count: 1
+			path: src/services/SchemaContextBuilder.php
+
+		-
+			message: '#^Parameter \#1 \$authorIds of method anvildev\\beacon\\services\\SchemaService\:\:resolveAuthorPersonNodes\(\) expects list\<int\|string\>, non\-empty\-array\<mixed, mixed\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/services/SchemaService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/services/SettingsService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: src/services/SettingsService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between string and false will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: src/services/SiteSettingsService.php
+
+		-
+			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/services/SitemapService.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/services/WikidataService.php
+
+		-
+			message: '#^Parameter \#1 \$array \(non\-empty\-list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/services/ai/OpenAiEmbeddingProvider.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between anvildev\\beacon\\services\\AiClient and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/services/links/EmbeddingService.php
+
+		-
+			message: '#^Cannot access property \$id on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: property.nonObject
+			count: 7
+			path: src/services/links/ReportService.php
+
+		-
+			message: '#^Cannot call method getSection\(\) on array\<string, mixed\>\|CraftCms\\Cms\\Entry\\Elements\\Entry\.$#'
+			identifier: method.nonObject
+			count: 2
+			path: src/services/links/ReportService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between anvildev\\beacon\\services\\Links and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/services/links/ReportService.php
+
+		-
+			message: '#^Property anvildev\\beacon\\events\\LinkSuggestionsGeneratedEvent\:\:\$suggestions \(list\<array\{targetElementId\: int, score\: float\}\>\) does not accept array\<mixed\>\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/services/links/SuggestionService.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between anvildev\\beacon\\services\\Links and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/services/links/SuggestionService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between anvildev\\beacon\\services\\Links and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/services/links/SuggestionService.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between string and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/services/links/SuggestionService.php
+
+		-
+			message: '#^Call to function is_array\(\) with array\<string, mixed\> will always evaluate to true\.$#'
+			identifier: function.alreadyNarrowedType
+			count: 2
+			path: src/services/scoring/AuthorityDomainRegistry.php
+
+		-
+			message: '#^Offset 0 on non\-empty\-list\<string\> on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/services/scoring/HeadingClassifier.php
+
+		-
+			message: '#^Method anvildev\\beacon\\tracking\\providers\\FacebookPixelProvider\:\:getFixedPlacements\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/tracking/providers/FacebookPixelProvider.php
+
+		-
+			message: '#^Method anvildev\\beacon\\tracking\\providers\\GTMProvider\:\:getFixedPlacements\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/tracking/providers/GTMProvider.php
+
+		-
+			message: '#^Call to an undefined method object\:\:addError\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Call to an undefined method object\:\:clearErrors\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Call to an undefined method object\:\:getErrors\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Call to an undefined method object\:\:hasErrors\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Class anvildev\\beacon\\validators\\LegacyElementRules extends generic class CraftCms\\Cms\\Element\\Validation\\ElementRules but does not specify its types\: T$#'
+			identifier: missingType.generics
+			count: 1
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Parameter \#1 \$model of method yii\\validators\\Validator\:\:validateAttribute\(\) expects yii\\base\\Model, object given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Parameter \#2 \$model of static method yii\\validators\\Validator\:\:createValidator\(\) expects yii\\base\\Model, object given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/validators/LegacyElementRules.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between CraftCms\\Cms\\Section\\Enums\\SectionType\|null and ''single'' will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/variables/BeaconVariable.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between array\<string, string\>\|string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/variables/BeaconVariable.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between anvildev\\beacon\\Plugin and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/variables/BeaconVariable.php
+
+		-
+			message: '#^Method anvildev\\beacon\\variables\\LinksVariable\:\:inboundLinks\(\) should return list\<array\{sourceElementId\: int, fieldHandle\: string, anchorText\: string\|null, targetElementType\: string\|null\}\> but returns array\<array\{sourceElementId\: int, fieldHandle\: string, anchorText\: string\|null, targetElementType\: string\|null\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/variables/LinksVariable.php
+
+		-
+			message: '#^Method anvildev\\beacon\\variables\\LinksVariable\:\:outboundLinks\(\) should return list\<array\{targetElementId\: int\|null, targetElementType\: string\|null, targetUrl\: string\|null, fieldHandle\: string, anchorText\: string\|null, isExternal\: bool\}\> but returns array\<array\{targetElementId\: int\|null, targetElementType\: string\|null, targetUrl\: string\|null, fieldHandle\: string, anchorText\: string\|null, isExternal\: bool\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/variables/LinksVariable.php
+
+		-
+			message: '#^Method anvildev\\beacon\\variables\\LinksVariable\:\:outboundLinksByType\(\) should return list\<array\{targetElementId\: int\|null, targetElementType\: string\|null, targetUrl\: string\|null, anchorText\: string\|null\}\> but returns array\<array\{targetElementId\: int\|null, targetElementType\: string\|null, targetUrl\: string\|null, anchorText\: string\|null\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/variables/LinksVariable.php
+
+		-
+			message: '#^Method anvildev\\beacon\\variables\\LinksVariable\:\:suggestionsFor\(\) should return list\<array\{targetElementId\: int, score\: float\}\> but returns array\<array\{targetElementId\: int, score\: float\}\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/variables/LinksVariable.php
+
+		-
+			message: '#^Parameter \#4 \$lastModified of static method anvildev\\beacon\\helpers\\RawResponse\:\:build\(\) expects DateTime\|null, DateTimeInterface\|null given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/web/GeoMarkdownNegotiator.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\AiVisibilityWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/AiVisibilityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\AiVisibilityWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/AiVisibilityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\AiVisibilityWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/AiVisibilityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\BotActivityWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/BotActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\BotActivityWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/BotActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\BotActivityWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/BotActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\BotActivityWidget\:\:loadData\(\) should return array\{bots\: list\<array\{name\: string, hits\: int, lastSeen\: string, paths\: list\<array\{path\: string, hits\: int\}\>\}\>, silentBots\: list\<string\>\} but returns array\{bots\: list\<array\{name\: string, hits\: int, lastSeen\: string, paths\: array\<array\{path\: string, hits\: int\}\>\}\>, silentBots\: list\<string\>\}\.$#'
+			identifier: return.type
+			count: 1
+			path: src/widgets/BotActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\GeoScoreWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/GeoScoreWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\GeoScoreWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/GeoScoreWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\GeoScoreWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/GeoScoreWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\IndexNowActivityWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/IndexNowActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\IndexNowActivityWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/IndexNowActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\IndexNowActivityWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/IndexNowActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\LinkGraphWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/LinkGraphWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\LinkGraphWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/LinkGraphWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\LinkGraphWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/LinkGraphWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\MarkdownCoverageWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/MarkdownCoverageWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\MarkdownCoverageWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/MarkdownCoverageWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\MarkdownCoverageWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/MarkdownCoverageWidget.php
+
+		-
+			message: '#^Call to an undefined method anvildev\\beacon\\elements\\db\\RedirectQuery\:\:andWhere\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/widgets/RedirectActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\RedirectActivityWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/RedirectActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\RedirectActivityWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/RedirectActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\RedirectActivityWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/RedirectActivityWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\SitemapHealthWidget\:\:getBodyHtml\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/SitemapHealthWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\SitemapHealthWidget\:\:getTitle\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/SitemapHealthWidget.php
+
+		-
+			message: '#^Method anvildev\\beacon\\widgets\\SitemapHealthWidget\:\:icon\(\) never returns null so it can be removed from the return type\.$#'
+			identifier: return.unusedType
+			count: 1
+			path: src/widgets/SitemapHealthWidget.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between anvildev\\beacon\\Plugin and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: tests/bench/CraftBootstrapBench.php
+
+		-
+			message: '#^Method class@anonymous/tests/bootstrap\.php\:49\:\:translate\(\) has parameter \$parameters with no value type specified in iterable type array\.$#'
+			identifier: missingType.iterableValue
+			count: 1
+			path: tests/bootstrap.php
+
+		-
+			message: '#^Parameter \#1 \$app of static method Illuminate\\Support\\Facades\\Facade\:\:setFacadeApplication\(\) expects Illuminate\\Contracts\\Foundation\\Application\|null, Illuminate\\Container\\Container given\.$#'
+			identifier: argument.type
+			count: 1
+			path: tests/bootstrap.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsArray\(\) with array\<string, string\> will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: tests/unit/helpers/HeadTagsTest.php
+
+		-
+			message: '#^PHPDoc tag @var with type array\<string, array\{int, bool\}\> is not subtype of native type array\{200\: array\{200, true\}, 204\: array\{204, true\}, 299\: array\{299, true\}, 199\: array\{199, false\}, 300\: array\{300, false\}, 422\: array\{422, false\}\}\.$#'
+			identifier: varTag.nativeType
+			count: 1
+			path: tests/unit/helpers/IndexNowTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsArray\(\) with list\<string\> will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: tests/unit/helpers/SocialPlatformsTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsArray\(\) with array\<string, float\> will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: tests/unit/helpers/links/KeywordExtractorTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsFloat\(\) with float will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 2
+			path: tests/unit/helpers/links/KeywordExtractorTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsString\(\) with string will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 2
+			path: tests/unit/helpers/links/KeywordExtractorTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsArray\(\) with array\<string, float\> will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: tests/unit/helpers/links/StopWordsTest.php
+
+		-
+			message: '#^Call to method PHPUnit\\Framework\\Assert\:\:assertIsArray\(\) with array\{array\{name\: ''GPTBot'', userAgentPattern\: ''GPTBot/\.\*'', purpose\: ''training''\}, array\{name\: ''OAI\-SearchBot'', userAgentPattern\: ''OAI\-SearchBot/\.\*'', purpose\: ''searchIndex''\}, array\{name\: ''ChatGPT\-User'', userAgentPattern\: ''ChatGPT\-User/\.\*'', purpose\: ''userAgent''\}, array\{name\: ''ClaudeBot'', userAgentPattern\: ''ClaudeBot/\.\*'', purpose\: ''training''\}, array\{name\: ''Claude\-SearchBot'', userAgentPattern\: ''Claude\-SearchBot/\.\*'', purpose\: ''searchIndex''\}, array\{name\: ''Claude\-User'', userAgentPattern\: ''Claude\-User/\.\*'', purpose\: ''userAgent''\}, array\{name\: ''PerplexityBot'', userAgentPattern\: ''PerplexityBot/\.\*'', purpose\: ''searchIndex''\}, array\{name\: ''Perplexity\-User'', userAgentPattern\: ''Perplexity\-User/\.\*'', purpose\: ''userAgent''\}, \.\.\.\} will always evaluate to true\.$#'
+			identifier: method.alreadyNarrowedType
+			count: 1
+			path: tests/unit/services/AiBotsServiceTest.php

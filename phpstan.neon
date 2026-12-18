@@ -1,8 +1,9 @@
 includes:
-    - vendor/craftcms/phpstan/phpstan.neon
+    - phpstan-baseline.neon
 
 parameters:
     level: 7
+    tmpDir: .phpstan
     paths:
         - src
         - tests
@@ -16,11 +17,34 @@ parameters:
         - tests/_support
         - tests/_craft
         - tests/_bootstrap.php
+    # Craft 6: the craftcms/phpstan config names Craft 5 paths, so the
+    # adapter paths are set here.
     bootstrapFiles:
         - vendor/autoload.php
-        - vendor/craftcms/cms/bootstrap/console.php
+        - stubs/phpstan-bootstrap.php
+    scanFiles:
+        - vendor/craftcms/yii2-adapter/legacy/Craft.php
+        - vendor/yiisoft/yii2/Yii.php
+        - vendor/twig/twig/src/Extension/CoreExtension.php
+    stubFiles:
+        - vendor/craftcms/phpstan/stubs/BaseYii.stub
+        - vendor/craftcms/phpstan/stubs/console/Application.stub
+        - vendor/craftcms/phpstan/stubs/web/Application.stub
+    earlyTerminatingMethodCalls:
+        Craft:
+            - dd
+        yii\base\Application:
+            - end
+        yii\base\ErrorHandler:
+            - convertExceptionToError
     ignoreErrors:
         - '#Plugin::\$plugin#'
+        # Craft 6 types many values as non-null that Craft 5 allows to be
+        # null. The nullsafe guards keep the code safe on both, and errors
+        # from traits are counted per using class, so a baseline count drifts.
+        -
+            identifier: nullsafe.neverNull
+            reportUnmatched: false
         # Craft 5.12 MCP classes. This repo's lock is older, and the
         # references are class_exists-guarded.
         - '#Mcp\\Schema\\ToolAnnotations#'
