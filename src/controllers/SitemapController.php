@@ -64,7 +64,7 @@ class SitemapController extends Controller
         $customSitemap = Plugin::$plugin->sitemap->customSitemaps($site)[$handle] ?? null;
         $xml = $customSitemap?->render($site);
         if ($xml === null) {
-            throw new NotFoundHttpException();
+            throw Http::abortNotFound();
         }
         return $this->xmlResponse($xml, $tags);
     }

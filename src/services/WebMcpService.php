@@ -2,6 +2,7 @@
 
 namespace anvildev\beacon\services;
 
+use anvildev\beacon\helpers\ElementBatch;
 use anvildev\beacon\helpers\Json;
 use anvildev\beacon\helpers\SeoFieldReader;
 use anvildev\beacon\integrations\CommerceIntegration;
@@ -80,7 +81,7 @@ class WebMcpService extends Component
             ->search($trimmed)
             ->limit($limit * 3);
 
-        foreach ($entries->each(50) as $entry) {
+        foreach (ElementBatch::each($entries, 50) as $entry) {
             assert($entry instanceof Entry);
             $url = SeoFieldReader::indexableUrl($entry);
             if ($url === null) {
