@@ -6,6 +6,7 @@ use anvildev\beacon\enums\RedirectQueryStringMode;
 use anvildev\beacon\enums\RedirectType;
 use anvildev\beacon\helpers\RedirectTargets;
 use anvildev\beacon\services\RedirectImporter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionObject;
 
@@ -28,9 +29,8 @@ class RedirectImporterTest extends TestCase
      * redirect or short-link from becoming an open-redirect / phishing vector
      * when emitted as a `Location:` header. ShortLinkElement::validateDestination
      * and RedirectElement::validateTargetUri both delegate here.
-     *
-     * @dataProvider unsafeTargets
      */
+    #[DataProvider('unsafeTargets')]
     public function testRejectsUnsafeTargets(string $target): void
     {
         $this->assertNotNull(
@@ -54,9 +54,7 @@ class RedirectImporterTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider safeTargets
-     */
+    #[DataProvider('safeTargets')]
     public function testAcceptsSafeTargets(string $target): void
     {
         $this->assertNull(
@@ -232,9 +230,7 @@ class RedirectImporterTest extends TestCase
         $this->assertStringContainsString('invalid.querystringmode', $rows['errors'][0]['reason']);
     }
 
-    /**
-     * @dataProvider formulaInjectionTargets
-     */
+    #[DataProvider('formulaInjectionTargets')]
     public function testExportNeutralisesSpreadsheetFormulaCells(string $target, string $expectedCell): void
     {
         $importer = new RedirectImporter();

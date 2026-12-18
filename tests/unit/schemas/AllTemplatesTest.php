@@ -4,6 +4,7 @@ namespace anvildev\beacon\tests\unit\schemas;
 
 use anvildev\beacon\schemas\SchemaTemplate;
 use anvildev\beacon\services\ExpressionEvaluator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class AllTemplatesTest extends TestCase
@@ -21,9 +22,7 @@ class AllTemplatesTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider templateProvider
-     */
+    #[DataProvider('templateProvider')]
     public function testTemplateRendersWithCorrectType(string $expectedType): void
     {
         $template = new SchemaTemplate(new ExpressionEvaluator(), $expectedType);

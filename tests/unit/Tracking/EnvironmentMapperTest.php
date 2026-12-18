@@ -4,13 +4,12 @@ namespace anvildev\beacon\tests\unit\Tracking;
 
 use anvildev\beacon\enums\Environment;
 use anvildev\beacon\services\EnvironmentMapper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class EnvironmentMapperTest extends TestCase
 {
-    /**
-     * @dataProvider canonicalEnvCases
-     */
+    #[DataProvider('canonicalEnvCases')]
     public function testCanonicalize(string $input, Environment $expected): void
     {
         $this->assertSame($expected, EnvironmentMapper::canonicalize($input));

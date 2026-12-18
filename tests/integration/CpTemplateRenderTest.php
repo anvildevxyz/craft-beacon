@@ -10,6 +10,7 @@ use Craft;
 use craft\elements\User;
 use craft\test\TestCase;
 use craft\web\TemplateResponseFormatter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use yii\web\Response;
 
 /**
@@ -54,9 +55,9 @@ class CpTemplateRenderTest extends TestCase
     }
 
     /**
-     * @dataProvider cases
      * @param callable():Response $invoke
      */
+    #[DataProvider('cases')]
     public function testCpScreenRendersWithoutError(callable $invoke): void
     {
         $response = $invoke();

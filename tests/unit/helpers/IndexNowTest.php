@@ -3,6 +3,7 @@
 namespace anvildev\beacon\tests\unit\helpers;
 
 use anvildev\beacon\helpers\IndexNow;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class IndexNowTest extends TestCase
@@ -29,9 +30,7 @@ class IndexNowTest extends TestCase
         ], $payload);
     }
 
-    /**
-     * @dataProvider successStatuses
-     */
+    #[DataProvider('successStatuses')]
     public function testIsSuccessStatus(int $status, bool $expected): void
     {
         $this->assertSame($expected, IndexNow::isSuccessStatus($status));

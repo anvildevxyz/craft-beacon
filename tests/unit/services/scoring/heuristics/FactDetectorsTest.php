@@ -3,13 +3,12 @@
 namespace anvildev\beacon\tests\unit\services\scoring\heuristics;
 
 use anvildev\beacon\services\scoring\heuristics\FactDetectors;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class FactDetectorsTest extends TestCase
 {
-    /**
-     * @dataProvider numericFixtures
-     */
+    #[DataProvider('numericFixtures')]
     public function testNumericAssertionMatches(string $text, int $expectedCount, string $why): void
     {
         $detector = new FactDetectors();
@@ -40,9 +39,7 @@ class FactDetectorsTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider dateFixtures
-     */
+    #[DataProvider('dateFixtures')]
     public function testDateAssertionMatches(string $text, int $expectedCount, string $why): void
     {
         $detector = new FactDetectors();
@@ -84,9 +81,7 @@ class FactDetectorsTest extends TestCase
         $this->assertSame(2, $detector->countCitationLinks($links));
     }
 
-    /**
-     * @dataProvider namedEntityFixtures
-     */
+    #[DataProvider('namedEntityFixtures')]
     public function testNamedEntityAssertionMatches(string $text, int $expectedCount, string $why): void
     {
         $detector = new FactDetectors();
