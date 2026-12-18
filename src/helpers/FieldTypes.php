@@ -19,6 +19,7 @@ final class FieldTypes
     private const CLASSES = [
         'assets' => ['craft\\fields\\Assets', 'CraftCms\\Cms\\Field\\Assets'],
         'date' => ['craft\\fields\\Date', 'CraftCms\\Cms\\Field\\Date'],
+        'entries' => ['craft\\fields\\Entries', 'CraftCms\\Cms\\Field\\Entries'],
         'number' => ['craft\\fields\\Number', 'CraftCms\\Cms\\Field\\Number'],
         'plainText' => ['craft\\fields\\PlainText', 'CraftCms\\Cms\\Field\\PlainText'],
         'relation' => ['craft\\fields\\BaseRelationField', 'CraftCms\\Cms\\Field\\BaseRelationField'],
@@ -32,6 +33,11 @@ final class FieldTypes
     public static function isDate(object $field): bool
     {
         return self::is($field, 'date');
+    }
+
+    public static function isEntries(object $field): bool
+    {
+        return self::is($field, 'entries');
     }
 
     public static function isNumber(object $field): bool
