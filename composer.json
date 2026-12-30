@@ -25,14 +25,14 @@
         "craftcms/commerce": "Enable optional product sitemap integration (`beacon.sitemap.commerce.enabled`)."
     },
     "require-dev": {
-        "phpunit/phpunit": "^12.0",
+        "phpunit/phpunit": "^13.5",
         "phpstan/phpstan": "^2.0",
         "craftcms/phpstan": "dev-main",
         "craftcms/ecs": "dev-main",
         "phpbench/phpbench": "^1.2",
         "codeception/codeception": "^5.2",
         "codeception/module-asserts": "^3.0",
-        "codeception/module-yii2": "^1.1"
+        "codeception/module-yii2": "^2.0"
     },
     "autoload": {
         "psr-4": {
